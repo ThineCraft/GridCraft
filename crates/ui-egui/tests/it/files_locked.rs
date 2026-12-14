@@ -6,7 +6,7 @@ use egui::os::OperatingSystem;
 use egui::{Event, Key, Modifiers};
 use egui_kittest::kittest::Queryable as _;
 use gridcraft_engine::{Session, core::CellRef, core::Value};
-use gridcraft_ui_egui::{Inbox, Services, SheetApp};
+use gridcraft_ui_egui::{ControlRequest, Inbox, Services, SheetApp};
 use serde_json::json;
 
 type Harness = egui_kittest::Harness<'static, SheetApp>;
@@ -88,6 +88,35 @@ fn locked_run_refuses_document_swaps() {
     assert!(h.state_mut().run("view.newWindow", json!({})).is_ok());
     assert!(h.state_mut().run("window.close", json!({})).is_ok(), "closing one of two windows is allowed");
     assert_eq!(documents(&h), before);
+}
+
+/// The page's `window.gridcraft` and an agent drive the app through its control queue.
+#[test]
+fn locked_control_requests_do_not_swap_the_workbook() {
+    let mut h = harness(true, Services::default());
+    let before = documents(&h);
+    let (queue, requests) = std::sync::mpsc::channel();
+    h.state_mut().control_rx = Some(requests);
+    let other = gridcraft_engine::io::base64_encode(&workbook_bytes("7"));
+    for (method, params) in [
+        ("app.open", json!({"path": "Other.xlsx"})),
+        ("file.open", json!({"name": "Other.xlsx", "base64": other})),
+        ("engine.execute", json!({"command": "file.new", "params": {}})),
+        ("engine.execute", json!({"command": "file.close", "params": {"force": true}})),
+        ("ui.menu.invoke", json!({"command": "window.close", "params": {"force": true}})),
+    ] {
+        let (request, reply) = ControlRequest::new(method, params);
+        queue.send(request).unwrap();
+        h.run_steps(2);
+        let reply = reply.try_recv().unwrap();
+        assert_eq!(reply["ok"], json!(false), "{method} is refused: {reply}");
+        assert_eq!(documents(&h), before, "{method} leaves the workbook as it was");
+    }
+    let (request, reply) = ControlRequest::new("engine.execute", json!({"command": "cell.set", "params": {"cell": "A1", "input": "5"}}));
+    queue.send(request).unwrap();
+    h.run_steps(2);
+    assert_eq!(reply.try_recv().unwrap()["ok"], json!(true), "other commands still run");
+    assert_eq!(a1(&h), Value::Number(5.0));
 }
 
 #[test]
