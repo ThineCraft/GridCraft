@@ -23,7 +23,6 @@
 //! length-prefixed, so [`first_difference`] can name the first item that differs.
 
 use gridcraft_core::{CellRef, RangeRef, Value};
-use gridcraft_model::style::DxfStated;
 use gridcraft_model::{Cell, Sheet, Style, Workbook};
 use sha2::{Digest, Sha256};
 
@@ -183,20 +182,13 @@ fn quote(s: &str) -> String {
 /// A cell style as JSON. Parts the model gained later are left out while they hold their
 /// defaults, so a workbook that does not use them keeps the digest earlier builds gave it.
 fn style_text(style: &Style) -> String {
-    let mut text = match serde_json::to_string(style) {
+    let text = match serde_json::to_string(style) {
         Ok(text) => text,
         Err(e) => return format!("unserializable style: {e}"),
     };
-    // Quotes inside a name are escaped, so neither pattern can match within one.
-    if style.dxf_stated == DxfStated::default()
-        && let Ok(stated) = serde_json::to_string(&style.dxf_stated)
-    {
-        text = text.replace(&format!(",\"dxf_stated\":{stated}"), "");
-    }
-    if !style.font.outline {
-        text = text.replace(",\"outline\":false", "");
-    }
-    text
+    // The font and the parts a differential format states both gained `outline`. Quotes inside a
+    // name are escaped, so the pattern cannot match within one.
+    text.replace(",\"outline\":false", "")
 }
 
 fn number(n: f64) -> String {

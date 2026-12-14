@@ -314,7 +314,7 @@ workbook state were compared with the live command set, the fingerprint and the 
 | Typing beside a table makes it grow, and a wide number widens its column by the host's fonts | Off while a workbook is shared; a later shared form must send the resulting area and width. Tests: `coauthor_update`, table growth and column width. |
 | Typed text that starts with a sign (`+5+4`) is now read as a formula | The sender decides and sends the result, so an old stored entry that kept such text still replays as text. |
 | Deleting a table's header row is refused | Checked by the sender only. Stored deletions still replay. |
-| `Style` gained `outline`, `padding` and `dxf_stated` | `outline` and `padding` are shared and undone. `dxf_stated` describes a file, so it is left out of the command. At their defaults, `outline` and `dxf_stated` are left out of the digest, which then equals an earlier build's. |
+| `Style` gained `outline` and `padding` | Both are shared and undone. At their defaults they are left out of the digest, which then equals an earlier build's. Tests: `coauthor_update`, Format Cells, and the recorded digests in `wasm_replay`. |
 | Turning a table's filter off applies the other tables' filters again with the clock's year | Not reachable while shared. Only `data.filter`, the toggle, does it, and that is not a shared command; `data.filterSet` and `data.filterRemove` are. |
 | Per-view zooms and pane splits are stored on the sheet | Personal view state: kept out of checkpoints like the other view fields. |
 | When two spills want the same cells, the one already laid out keeps them (before: the first in reading order) | Safe. The layout is saved in the workbook, so a checkpoint and a rollback agree. An earlier build can choose the other spill. Test: `coauthor_update`, overlapping spills. |
@@ -324,6 +324,13 @@ workbook state were compared with the live command set, the fingerprint and the 
 | `evaluate_bounded` stops by the clock | Safe. Only the validation list's search on screen uses it. |
 | New `powf`, `exp` and `ln` calls (XIRR, XNPV, NPER, regression, binomial tails, growth fills) | The open platform maths item above; nothing new in kind. Entered content is not affected: fills are not shared commands. |
 | New commands | Refused while shared: the shared and local lists are closed, so a command is refused until it is added on purpose. |
+
+The recorded digests of the 26 sequences were compared with the earlier build's. With the shared
+rules on, 24 are unchanged. The other two differ in one row height each: a number in a cell with
+Wrap Text no longer folds, so its row stays one line high. Automatic heights are entered content and
+come from the engine's own width table, so all copies of this build agree. Played in an ordinary
+session, three more sequences gain wider columns, which the shared rules switch off. The maths
+grid's and the checkpoint run's entered digests are unchanged.
 
 An earlier build and this one must not share a room. They can differ in which spill wins, in
 changed functions and in checkpoint bytes, and an earlier build refuses the new `outline` and
