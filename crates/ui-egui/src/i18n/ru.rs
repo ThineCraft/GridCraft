@@ -708,7 +708,6 @@ pub(super) fn translate(text: &str) -> Option<&'static str> {
         "Insert…" => "Вставить…",
         "Interpolation" => "Интерполяция",
         "Interval:" => "Интервал:",
-        "Join the ArtCraft Discord" => "Присоединиться к Discord ArtCraft",
         "Justify" => "По ширине",
         "Keep" => "Оставить",
         "Keep Solver Solution" => "Оставить найденное решение",

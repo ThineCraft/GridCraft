@@ -390,3 +390,9 @@ This is a modified version of GridCraft maintained by ThineCraft at https://gith
 Removed the ArtCraft logo and mark files and their licence text (docs/brand/) and their rows in ATTRIBUTION.md, README.md and AGENTS.md. 2026-11-10
 About dialog (crates/ui-egui/src/dialogs/about.rs): replaced "Part of ArtCraft." with "Based on GridCraft by the ArtCraft team." 2026-11-10
 About dialog: removed the links to the ArtCraft website and Discord, and their now-unused translations in crates/ui-egui/src/i18n. 2026-11-10
+Updated from the original, https://github.com/storytold/gridcraft, at commit 4e8fe95d (version 0.20.0); the changes above and the co-authoring and hosted-page work were carried over. 2026-12-14
+Co-authoring (crates/engine/src/coauthor and the commands it shares): the original's new rules for tables that grow, columns that widen, dates without a year, entries that start with a sign, table header rows and filters in opened files are held to results that are the same in every browser. 2026-12-14
+Desktop Help menu (apps/gridcraft/src/native_menu.rs): removed the links to the ArtCraft website and Discord, and their translations. 2026-12-14
+README.md: removed the ArtCraft website and Discord links, the community note and The Crafting Apps section. 2026-12-14
+packaging/: the installers' home page, update and help links go to https://github.com/ThineCraft/GridCraft instead of the ArtCraft website and Discord. 2026-12-14
+Removed .github/workflows/notify-services.yml, which reported every release to ArtCraft's services. 2026-12-14
