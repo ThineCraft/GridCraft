@@ -300,6 +300,36 @@ copied or walked, so a fragmented axis does not slow later entries.
 - The maths-library differences (1 ULP in 64 of 1,584 maths cells) are unchanged, and one maths
   library for desktop and browser is still open.
 
+## Review of the original's update (14 December 2026)
+
+The fork took 1,744 commits of the original (`4e8fe95d`, version 0.20.0). Every new use of a
+clock, random source, thread, hash map or platform maths function in `core`, `model`, `calc`,
+`formula`, `functions`, `numfmt`, `xlsx` and `engine` was searched for, and new commands and new
+workbook state were compared with the live command set, the fingerprint and the checkpoints.
+
+| What the original added | Outcome |
+| --- | --- |
+| Three new places read the year of a date typed without one from the clock: unary `+` on an array, `INDIRECT` and the date arguments of the day-count functions | Fixed. They use the entry's stamped year (`CoercionYear`). Test: `coauthor_update`, the year-less dates test. |
+| Filters in an opened file are applied again with the clock's year | Fixed. Opening a file does not read the clock. Test: `coauthor_update`, the filtered file test. |
+| Typing beside a table makes it grow, and a wide number widens its column by the host's fonts | Off while a workbook is shared; a later shared form must send the resulting area and width. Tests: `coauthor_update`, table growth and column width. |
+| Typed text that starts with a sign (`+5+4`) is now read as a formula | The sender decides and sends the result, so an old stored entry that kept such text still replays as text. |
+| Deleting a table's header row is refused | Checked by the sender only. Stored deletions still replay. |
+| `Style` gained `outline`, `padding` and `dxf_stated` | `outline` and `padding` are shared and undone. `dxf_stated` describes a file, so it is left out of the command. At their defaults, `outline` and `dxf_stated` are left out of the digest, which then equals an earlier build's. |
+| Turning a table's filter off applies the other tables' filters again with the clock's year | Not reachable while shared. Only `data.filter`, the toggle, does it, and that is not a shared command; `data.filterSet` and `data.filterRemove` are. |
+| Per-view zooms and pane splits are stored on the sheet | Personal view state: kept out of checkpoints like the other view fields. |
+| When two spills want the same cells, the one already laid out keeps them (before: the first in reading order) | Safe. The layout is saved in the workbook, so a checkpoint and a rollback agree. An earlier build can choose the other spill. Test: `coauthor_update`, overlapping spills. |
+| New hash maps and sets | Safe. They are looked up, or their results are sorted; no iteration order reaches a value or a file. |
+| `SheetUid` | Safe. A process counter, never written and always equal in comparisons. |
+| New thread-local counters | Safe. Test builds only. |
+| `evaluate_bounded` stops by the clock | Safe. Only the validation list's search on screen uses it. |
+| New `powf`, `exp` and `ln` calls (XIRR, XNPV, NPER, regression, binomial tails, growth fills) | The open platform maths item above; nothing new in kind. Entered content is not affected: fills are not shared commands. |
+| New commands | Refused while shared: the shared and local lists are closed, so a command is refused until it is added on purpose. |
+
+An earlier build and this one must not share a room. They can differ in which spill wins, in
+changed functions and in checkpoint bytes, and an earlier build refuses the new `outline` and
+`padding` fields. The change format is still `gridcraft/1`, so this build replays stored entries;
+keeping the builds apart is the live protocol number's task, on ShareCraft's side.
+
 ## Long run
 
 `cargo test --release --locked --offline -p gridcraft-engine --test it coauthor_replay::long_replay -- --ignored --nocapture`,
