@@ -909,7 +909,7 @@ dependencies = [
 [[package]]
 name = "collab-core"
 version = "0.1.0"
-source = "git+https://github.com/ThineCraft/ShareCraft?rev=f718048897a5ee52d8607f64a8238541c19562b3#f718048897a5ee52d8607f64a8238541c19562b3"
+source = "git+https://github.com/ThineCraft/ShareCraft?rev=499380f62ea4ea47fc1e936a89382103b6360a7c#499380f62ea4ea47fc1e936a89382103b6360a7c"
 dependencies = [
  "serde",
  "thiserror 2.0.21",
@@ -919,7 +919,7 @@ dependencies = [
 [[package]]
 name = "collab-live"
 version = "0.1.0"
-source = "git+https://github.com/ThineCraft/ShareCraft?rev=f718048897a5ee52d8607f64a8238541c19562b3#f718048897a5ee52d8607f64a8238541c19562b3"
+source = "git+https://github.com/ThineCraft/ShareCraft?rev=499380f62ea4ea47fc1e936a89382103b6360a7c#499380f62ea4ea47fc1e936a89382103b6360a7c"
 dependencies = [
  "collab-core",
  "protocol",
@@ -5493,7 +5493,7 @@ checksum = "3d595e54a326bc53c1c197b32d295e14b169e3cfeaa8dc82b529f947fba6bcf5"
 [[package]]
 name = "protocol"
 version = "0.1.0"
-source = "git+https://github.com/ThineCraft/ShareCraft?rev=f718048897a5ee52d8607f64a8238541c19562b3#f718048897a5ee52d8607f64a8238541c19562b3"
+source = "git+https://github.com/ThineCraft/ShareCraft?rev=499380f62ea4ea47fc1e936a89382103b6360a7c#499380f62ea4ea47fc1e936a89382103b6360a7c"
 dependencies = [
  "collab-core",
  "serde",

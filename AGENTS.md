@@ -92,7 +92,7 @@ Paths and conventions:
 - The co-authoring tracks G3 to G5 are planned in ShareCraft (`plans/*.html` there, starting with
   `handoff.html`). ShareCraft builds this fork at the commit its `editors.toml` pins.
 - The fork builds ShareCraft's `collab-core`, `collab-live` and `protocol` from git, pinned in
-  `Cargo.toml` to ShareCraft revision `f718048` (live protocol 2), not through a path. Move all
+  `Cargo.toml` to ShareCraft revision `499380f` (live protocol 3), not through a path. Move all
   three together, to a revision whose live protocol matches the server's.
 - Every browser in a live room must compute the same results. Before changing a function, a
   command or the workbook's state, read [docs/coauthor-determinism.md](docs/coauthor-determinism.md):
