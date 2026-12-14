@@ -51,6 +51,7 @@ pub fn start() {
                 canvas,
                 options,
                 Box::new(move |cc| {
+                    gridcraft_ui_egui::framework::install_headless(&cc.egui_ctx);
                     let inbox: Inbox = Inbox::default();
                     let mut session = Session::new();
                     // In host mode the host sends the workbook to edit; no sample meanwhile.
@@ -174,9 +175,13 @@ impl eframe::App for WebShell {
         }
         // Each call into the app gets the shared session for itself and gives it back, so a
         // hidden tab (eframe runs `logic` without `ui`) leaves the seat to apply frames.
+        let run = |app: &mut SheetApp| {
+            app.logic(ctx);
+            app.close_path(ctx);
+        };
         match self.live.clone() {
-            Some(live) => live.during(&mut self.app, |app| app.logic(ctx)),
-            None => self.app.logic(ctx),
+            Some(live) => live.during(&mut self.app, run),
+            None => run(&mut self.app),
         }
         // Store changed preferences straight away: a reload or closed tab runs no exit code (#1562).
         let changed = self.prefs.changed(&self.app);
@@ -196,9 +201,13 @@ impl eframe::App for WebShell {
 
     /// Forwards a browser frame's raw input to the shared app before eframe handles it.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
+        let mut run = |app: &mut SheetApp| {
+            app.raw_input_hook(ctx, raw);
+            app.before_input(ctx);
+        };
         match self.live.clone() {
-            Some(live) => live.during(&mut self.app, |app| app.raw_input_hook(ctx, raw)),
-            None => self.app.raw_input_hook(ctx, raw),
+            Some(live) => live.during(&mut self.app, run),
+            None => run(&mut self.app),
         }
     }
 

@@ -297,6 +297,8 @@ pub struct FontPatch {
     pub family: PatchField<u8>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub minor: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub outline: Option<bool>,
 }
 
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -417,6 +419,9 @@ pub struct AlignmentPatch {
     pub rotation: Option<i16>,
     #[serde(rename = "readingOrder", alias = "reading_order", default, skip_serializing_if = "PatchField::is_missing")]
     pub reading_order: PatchField<StyleReadingOrder>,
+    /// Left, right, top and bottom, in hundredths of a point; null is a style that states none.
+    #[serde(default, skip_serializing_if = "PatchField::is_missing")]
+    pub padding: PatchField<[Option<u16>; 4]>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -917,6 +922,13 @@ pub fn encode_command(
     if let Some(field) = unexpected_command_field(id, &command) {
         return Err(CoauthorError::MalformedPayload(format!("unknown encoded field `{field}` in command `{id}`")));
     }
+    // Format Cells sends the whole style. What a differential format states means nothing on a
+    // cell, so it isn't shared.
+    if id == "home.formatCells"
+        && let Some(Json::Object(style)) = command.get_mut("style")
+    {
+        style.remove("dxf_stated");
+    }
     let command = serde_json::from_value(Json::Object(command)).map_err(|error| CoauthorError::MalformedPayload(error.to_string()))?;
     let entry = SharedEntry { version: 1, action, command };
     let bytes = serde_json::to_vec(&entry).map_err(|error| CoauthorError::MalformedPayload(error.to_string()))?.len();
@@ -962,6 +974,9 @@ pub fn resolve_command(ids: &WorkbookIds, session: &crate::Session, entry: &Shar
             object.insert("sheet".into(), Json::from(sheet));
             object.insert("cell".into(), Json::String(cell.a1()));
             object.insert("input".into(), Json::String(resolved_input));
+            // The sender settled whether `+…`/`-…` is a formula (then the input starts with `=`).
+            // Entries logged before such input could be one stay the text their author saw.
+            object.insert("literal".into(), Json::Bool(!*formula));
             object.remove("formula");
             object.remove("references");
         }
@@ -1043,7 +1058,7 @@ pub(crate) fn resolve_cell_input(
         let document = session.doc().map_err(|error| TargetGone::Malformed(error.to_string()))?;
         let text_formatted =
             document.wb.sheet(sheet).is_some_and(|target_sheet| document.wb.styles.get(target_sheet.style_id(cell)).num_fmt.as_str() == "@");
-        if crate::cmd::edit::is_formula_input(input) && !text_formatted {
+        if input.starts_with('=') && !text_formatted {
             return Err(TargetGone::Malformed("formula-like input is marked as a literal outside a text-formatted cell".into()));
         }
         input.to_string()
@@ -1245,7 +1260,7 @@ pub(crate) fn encode_formula_in_workbook(
     stored_formula: bool,
 ) -> Result<(String, bool, Vec<IdentityReference>), CoauthorError> {
     let text_formatted = workbook.sheet(host_sheet).is_some_and(|sheet| workbook.styles.get(sheet.style_id(target)).num_fmt.as_str() == "@");
-    if (!stored_formula && text_formatted) || !crate::cmd::edit::is_formula_input(input) {
+    if (!stored_formula && text_formatted) || !crate::cmd::edit::enters_formula(input) {
         return Ok((input.to_string(), false, Vec::new()));
     }
     let body = input.strip_prefix('=').unwrap_or(input);

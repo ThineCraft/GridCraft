@@ -839,7 +839,7 @@ fn grid_checkpoint_preserves_imported_sheet_ids_and_opaque_parts() {
                 name: "customXml/sheet-reference.xml".into(),
                 content_type: "application/xml".into(),
                 data: Arc::from(&b"<sheet-reference sheetId=\"42\"/>"[..]),
-                rels: Vec::new(),
+                ..PreservedPart::default()
             }],
             ..Preserved::default()
         }));
@@ -893,7 +893,7 @@ fn zip_parts(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, String> {
         let mut f = z.by_index(i).map_err(|e| e.to_string())?;
         let mut v = Vec::new();
         f.read_to_end(&mut v).map_err(|e| e.to_string())?;
-        out.push((f.name().to_string(), v));
+        out.push((f.name().map_err(|e| e.to_string())?.to_string(), v));
     }
     Ok(out)
 }

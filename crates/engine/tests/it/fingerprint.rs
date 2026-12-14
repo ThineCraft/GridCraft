@@ -115,7 +115,7 @@ fn fingerprint_sensitivity() {
         wb.sheet_mut(0).unwrap().autofilter = Some(AutoFilter { range: range("A1:B3"), criteria });
         fp(wb)
     };
-    let values = FilterCriterion::Values { values: vec!["1".into()], blanks: false };
+    let values = FilterCriterion::Values { values: vec!["1".into()], blanks: false, identities: Vec::new() };
     assert_ne!(filtered(vec![]).entered, filtered(vec![(0, values.clone())]).entered, "filter criteria change the entered digest");
     assert_ne!(filtered(vec![(0, values.clone())]).entered, filtered(vec![(1, values)]).entered, "the filtered column changes it");
 

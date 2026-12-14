@@ -1,6 +1,6 @@
 # Roadmap detail
 
-> **Last reviewed:** 2026-10-11 · **Last updated:** 2026-11-22 · **Change:** minor (G5: co-authoring connected to ShareCraft's browser frame, development only; earlier: G4 checkpoint fidelity proved; user-facing co-authoring remains G5 work; earlier: first live GridCraft command set and in-process co-author adapter complete) · **Target:** Microsoft Excel (Microsoft 365)
+> **Last reviewed:** 2026-10-11 · **Last updated:** 2026-12-14 · **Change:** minor (merged the original GridCraft up to 4e8fe95d into the ShareCraft fork; earlier: G5: co-authoring connected to ShareCraft's browser frame, development only; earlier: G4 checkpoint fidelity proved; user-facing co-authoring remains G5 work; earlier: first live GridCraft command set and in-process co-author adapter complete) · **Target:** Microsoft Excel (Microsoft 365)
 
 Forward-looking plan. The one-page summary is [`ROADMAP.md`](../ROADMAP.md); the ranked work
 list is [`gaps.md`](gaps.md); numbers and method are in
@@ -28,7 +28,7 @@ workflow, would make GridCraft pre-alpha.
 | Open a colleague's XLSX, edit, save, hand it back | partial, not blocking | Typical workbooks open and save with cells, styles, CF, validation, tables, names and pivots; unmodelled parts are dropped with a warning (gap #3); Excel-side repair prompts unverified (gap #1); ~100 MB files fail (#175) | 0 for alpha (gaps #1–#3 are beta gates) |
 | Format and present: number formats, styles, conditional formatting, print or PDF | yes | Full number-format language, 47 cell styles, all CF kinds, Page Break Preview, PDF export and printing. PDF can't carry non-Latin text (gap #5) | 0 |
 | Analyze: sort, filter, tables, PivotTable | yes | Multi-level sort, AutoFilter, tables with totals, PivotTables with field list, layouts, grouping, refresh and XLSX round-trip. Calculated fields done; slicers missing (gap #8) | 0 |
-| Chart the data | partial, not blocking | Column, bar, line, pie, area, scatter, combo, histogram, box, waterfall, funnel, treemap, sunburst and stock charts are created, edited and survive save and reopen; doughnut charts draw every series as a ring (first series innermost) with editable hole size and first slice angle; trendlines are drawn; no axis options (gap #4) | 0 for alpha |
+| Chart the data | partial, not blocking | Column, bar, line, pie, area, scatter, combo, histogram, Pareto, box, waterfall, funnel, treemap, sunburst and stock charts are created, edited and survive save and reopen; doughnut charts draw every series as a ring (first series innermost) with editable hole size and first slice angle; trendlines are drawn; no axis options (gap #4) | 0 for alpha |
 | Import and export CSV | yes | Encoding and delimiter detection on read, CSV/TSV write; exports raw rather than displayed values (gap #19) | 0 |
 
 **Passes:** every core workflow works end to end on macOS with save and reopen; the two partial
@@ -141,16 +141,19 @@ platforms.
 - Function coverage: the script method in [function-parity.md](function-parity.md). A
   `cargo xtask functions` that diffs the registry against a checked-in Excel name list would make
   it a CI number (1–2 h).
-- No `cargo xtask scorecard` or `bench` yet.
+- `cargo xtask bench`: recalc, entry, sort and XLSX timings on fixed in-code workbooks, compared
+  with a local baseline (`--save`). No `cargo xtask scorecard` yet.
 
 ## Revision history
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-14 | minor | Merged the original GridCraft up to 4e8fe95d into the ShareCraft fork |
 | 2026-11-22 | minor | G5 Task 15: co-authoring connected to ShareCraft's browser frame (two-person acceptance run in the browser, reproducible editor build, offline refusal with a message); development only, production off |
 | 2026-11-21 | minor | G5 Task 14: co-authoring proofs run in real browsers (built-in Chromium all pass, headline wasm p95 59.665 ms; Chrome, Edge and Firefox correctness matched, timings missing) |
 | 2026-11-19 | minor | G4 checkpoints: agreed-state bytes and identity data, full-recalculation load, checkpoint-plus-suffix, second-writer and native/wasm entered proofs; user-facing work remains G5 |
 | 2026-11-19 | minor | First identity-targeted live command set and in-process G2 adapter complete; checkpoints and user-facing G4/G5 integration remain |
+| 2026-10-26 | minor | Measuring: `cargo xtask bench` |
 | 2026-10-23 | minor | Measuring: tests run through `cargo xtask test` |
 | 2026-10-11 | minor | PivotTable calculated fields landed |
 | 2026-10-10 | minor | Current focus and M15 updated for the 10-10 merges |

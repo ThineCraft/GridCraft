@@ -15,17 +15,10 @@ pub fn open_name(name: &str) -> String {
     if name == NAMELESS { DEFAULT_OPEN_NAME.to_string() } else { name.to_string() }
 }
 
-/// Saved files that count as a workbook: the document is then clean under the name it was saved as.
-pub const WORKBOOK_EXTS: &[&str] = &["xlsx"];
-
-pub fn is_workbook(name: &str) -> bool {
-    name.rsplit_once('.').is_some_and(|(_, ext)| WORKBOOK_EXTS.iter().any(|e| ext.eq_ignore_ascii_case(e)))
-}
-
 /// Whether a file GridCraft saves goes to the host page. In a live session the room keeps the
 /// document from its checkpoints, so the workbook's own Save is not handed over; exports are.
 pub fn hands_save_to_page(name: &str, live: bool) -> bool {
-    !(live && is_workbook(name))
+    !(live && crate::host_save::is_workbook(name))
 }
 
 /// The `dirty` state the page hears: never dirty while live, since nothing is saved by the editor.

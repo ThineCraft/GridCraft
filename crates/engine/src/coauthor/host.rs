@@ -174,6 +174,9 @@ pub fn explicit_params(session: &Session, id: &str, params: Json) -> Result<Json
                 map.insert(key.into(), Json::String(text));
             }
             map.remove("range");
+            if rows {
+                crate::cmd::sheet::check_deleted_rows_keep_table_headers(session, &Json::Object(map.clone()))?;
+            }
         }
         // These name the sheet's existing filter: its range, never the selection, which the
         // command would take as the name of a different filter.

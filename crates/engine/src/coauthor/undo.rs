@@ -1058,7 +1058,7 @@ pub(crate) fn apply_guarded_patch(
                 ResolvedGuard::Style { target, path, expected, restore } => {
                     let current_style = resolved_style(&cx.wb, *target)?;
                     let mut current = serde_json::to_value(current_style).map_err(|error| EngineError::Other(error.to_string()))?;
-                    if json_leaf(&current, path) != Some(expected) {
+                    if guarded_leaf(&current, path) != Some(expected) {
                         left = left.saturating_add(1);
                         continue;
                     }
@@ -1610,6 +1610,16 @@ fn json_leaf<'a>(value: &'a Json, path: &[String]) -> Option<&'a Json> {
     Some(current)
 }
 
+/// A style field that a style without it leaves out of its JSON instead of writing null.
+fn unwritten_style_path(path: &[String]) -> bool {
+    matches!(path, [group, field] if group == "align" && field == "padding")
+}
+
+/// The current value at a guarded style path; null for an unwritten field.
+fn guarded_leaf<'a>(value: &'a Json, path: &[String]) -> Option<&'a Json> {
+    json_leaf(value, path).or_else(|| unwritten_style_path(path).then_some(&Json::Null))
+}
+
 fn set_json_leaf(value: &mut Json, path: &[String], replacement: Json) -> Result<(), EngineError> {
     let Some((last, parents)) = path.split_last() else { return Err(EngineError::Other("guarded style path is empty".into())) };
     let mut current = value;
@@ -1620,7 +1630,11 @@ fn set_json_leaf(value: &mut Json, path: &[String], replacement: Json) -> Result
             .ok_or_else(|| EngineError::Other("guarded style path is not valid".into()))?;
     }
     let object = current.as_object_mut().ok_or_else(|| EngineError::Other("guarded style path is not valid".into()))?;
-    if !object.contains_key(last) {
+    if unwritten_style_path(path) && replacement.is_null() {
+        object.remove(last);
+        return Ok(());
+    }
+    if !object.contains_key(last) && !unwritten_style_path(path) {
         return Err(EngineError::Other("guarded style path is not valid".into()));
     }
     object.insert(last.clone(), replacement);

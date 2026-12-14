@@ -6,7 +6,8 @@ use std::sync::Once;
 use collab_core::ids::Seq;
 use collab_live::client::{Crash, Effect, EntryView, LiveEditor, Outcome, Stamp};
 use collab_live::ids::{IdError, LiveId};
-use gridcraft_model::{Sheet, SheetViewMode, ShowObjects, Workbook, WorkbookView};
+use gridcraft_model::sheet::SplitPane;
+use gridcraft_model::{Sheet, SheetViewMode, SheetViewZooms, ShowObjects, Workbook, WorkbookView};
 use serde_json::Value as Json;
 
 use super::undo::check_guarded_fragmentation;
@@ -117,6 +118,8 @@ struct StoredSheetView {
     show_outline_symbols: bool,
     right_to_left: bool,
     zoom: u16,
+    view_zooms: SheetViewZooms,
+    split_pane: Option<SplitPane>,
     view_active: gridcraft_core::CellRef,
     view_top_left: gridcraft_core::CellRef,
     view: SheetViewMode,
@@ -133,6 +136,8 @@ impl StoredSheetView {
             show_outline_symbols: sheet.show_outline_symbols,
             right_to_left: sheet.right_to_left,
             zoom: sheet.zoom,
+            view_zooms: sheet.view_zooms,
+            split_pane: sheet.split_pane.clone(),
             view_active: sheet.view_active,
             view_top_left: sheet.view_top_left,
             view: sheet.view,
@@ -148,6 +153,8 @@ impl StoredSheetView {
         sheet.show_outline_symbols = self.show_outline_symbols;
         sheet.right_to_left = self.right_to_left;
         sheet.zoom = self.zoom;
+        sheet.view_zooms = self.view_zooms;
+        sheet.split_pane = self.split_pane.clone();
         sheet.view_active = self.view_active;
         sheet.view_top_left = self.view_top_left;
         sheet.view = self.view;

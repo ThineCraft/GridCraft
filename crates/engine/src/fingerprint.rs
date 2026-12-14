@@ -23,6 +23,7 @@
 //! length-prefixed, so [`first_difference`] can name the first item that differs.
 
 use gridcraft_core::{CellRef, RangeRef, Value};
+use gridcraft_model::style::DxfStated;
 use gridcraft_model::{Cell, Sheet, Style, Workbook};
 use sha2::{Digest, Sha256};
 
@@ -179,8 +180,23 @@ fn quote(s: &str) -> String {
     serde_json::Value::String(s.to_string()).to_string()
 }
 
+/// A cell style as JSON. Parts the model gained later are left out while they hold their
+/// defaults, so a workbook that does not use them keeps the digest earlier builds gave it.
 fn style_text(style: &Style) -> String {
-    serde_json::to_string(style).unwrap_or_else(|e| format!("unserializable style: {e}"))
+    let mut text = match serde_json::to_string(style) {
+        Ok(text) => text,
+        Err(e) => return format!("unserializable style: {e}"),
+    };
+    // Quotes inside a name are escaped, so neither pattern can match within one.
+    if style.dxf_stated == DxfStated::default()
+        && let Ok(stated) = serde_json::to_string(&style.dxf_stated)
+    {
+        text = text.replace(&format!(",\"dxf_stated\":{stated}"), "");
+    }
+    if !style.font.outline {
+        text = text.replace(",\"outline\":false", "");
+    }
+    text
 }
 
 fn number(n: f64) -> String {
@@ -217,7 +233,8 @@ fn content_text(wb: &Workbook, si: usize, sheet: &Sheet, c: CellRef, cell: &Cell
             s.push_str(&format!(" array {}", r.a1()));
         }
         let written_dynamic = f.array.is_none()
-            && (f.dynamic || sheet.spill_ranges.get(&c).is_some_and(|r| !r.is_single()) || gridcraft_xlsx::needs_array(wb, si, c, f));
+            && (sheet.spill_ranges.get(&c).is_some_and(|r| !r.is_single())
+                || gridcraft_xlsx::written_dynamic(wb, si, c, f, crate::io::XLSX_FUNCTIONS));
         if written_dynamic {
             s.push_str(" dynamic");
         }
