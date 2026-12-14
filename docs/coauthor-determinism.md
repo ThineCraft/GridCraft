@@ -332,6 +332,12 @@ come from the engine's own width table, so all copies of this build agree. Playe
 session, three more sequences gain wider columns, which the shared rules switch off. The maths
 grid's and the checkpoint run's entered digests are unchanged.
 
+Calculated text changed for two kinds of number, as in Excel: a very small number joined to text is
+written with an exponent (`-1.00000050002909E-06`, before `-0.00000100000050002909`), and a number
+just under a power of ten keeps its own digits (`99999.9999999999`, before `100000`). The maths
+record was refreshed for this. Desktop and browser still differ in exactly the 64 listed cells and
+6 listed texts.
+
 An earlier build and this one must not share a room. They can differ in which spill wins, in
 changed functions and in checkpoint bytes, and an earlier build refuses the new `outline` and
 `padding` fields. The change format is still `gridcraft/1`, so this build replays stored entries;
