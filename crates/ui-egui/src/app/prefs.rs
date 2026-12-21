@@ -32,13 +32,17 @@ impl SheetApp {
     /// A nightly channel has no update feed of its own: the Launcher installs and replaces it.
     pub fn start_update_check(&mut self) {
         #[cfg(not(target_arch = "wasm32"))]
-        if crate::channel::stable_services_allowed() {
+        if crate::channel::update_checks_enabled() && crate::channel::stable_services_allowed() {
             updates_ui::start(self, false);
         }
     }
 
     /// Help ▸ Check for Updates…: look now, and say so when GridCraft is up to date or the check fails.
     pub fn check_for_updates(&mut self) {
+        if !crate::channel::update_checks_enabled() {
+            self.message = Some((crate::channel::name().into(), "GridCraft is updated with the ThineCraft installer.".into()));
+            return;
+        }
         // Never from the nightly channel: a check would download into, and record in, the stable
         // app's folders, and an install would replace a Launcher-managed copy.
         if !crate::channel::stable_services_allowed() {

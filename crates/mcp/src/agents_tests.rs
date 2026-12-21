@@ -159,3 +159,16 @@ fn the_control_client_reaches_only_loopback() {
     }
     assert!(crate::agents::control_window("not a port").is_err());
 }
+
+/// The bundle build's agent folder is ThineCraft's, beside Documents; the plain build keeps ArtCraft's.
+#[test]
+fn the_default_agent_folder_follows_the_build() {
+    let documents = std::env::temp_dir().join("Documents");
+    let artcraft = documents.join("ArtCraft").join("Agents").join("GridCraft");
+    assert_eq!(crate::agents::agent_folder_for(Some(artcraft.clone()), true), Some(documents.join("ThineCraft").join("Agents").join("GridCraft")));
+    assert_eq!(crate::agents::agent_folder_for(Some(artcraft.clone()), false), Some(artcraft));
+    assert_eq!(crate::agents::agent_folder_for(None, true), None);
+    let folder = crate::agents::default_agent_folder();
+    let expected = if cfg!(feature = "thinecraft-bundle") { "ThineCraft" } else { "ArtCraft" };
+    assert!(folder.is_none_or(|f| f.ends_with(std::path::Path::new(expected).join("Agents").join("GridCraft"))), "{expected}");
+}

@@ -137,8 +137,23 @@ mod tests {
             .collect()
     }
 
+    /// The ThineCraft bundle build starts no check, however it is asked, and says so.
+    #[cfg(feature = "thinecraft-bundle")]
+    #[test]
+    fn the_bundle_build_never_starts_an_update_check() {
+        let mut app = SheetApp::new(gridcraft_engine::Session::new(), crate::Services::default());
+        app.start_update_check();
+        app.run_or_alert("help.checkForUpdates", serde_json::json!({}));
+        assert!(!app.updates_rt.manual && !app.updates_rt.startup, "no check was requested");
+        assert!(app.message.is_some(), "the person is told updates come with the installer");
+    }
+
     #[test]
     fn manual_update_check_links_open_through_the_host() {
+        // Needs the update check the bundle build leaves out (`the_bundle_build_never_starts_an_update_check`).
+        if !crate::channel::update_checks_enabled() {
+            return;
+        }
         const NOTES_URL: &str = "https://github.com/storytold/gridcraft/releases/tag/v99.0.0";
         const OTHER_URL: &str = "https://github.com/storytold/gridcraft/issues";
         let releases_url = crate::UPDATE_APP.releases_url();

@@ -12,6 +12,13 @@
 pub const UPDATE_APP: craft_update::app::App = craft_update::app::App {
     icon_png: Some(include_bytes!("../../../assets/app-icon/hicolor/128x128/apps/ai.storyteller.gridcraft.png")),
     accent: Some([0x1f, 0x9d, 0x55]),
+    // The ThineCraft bundle build (`thinecraft-bundle`) names itself and its releases as ThineCraft's.
+    bundle_id_override: if cfg!(feature = "thinecraft-bundle") {
+        Some("io.thinecraft.gridcraft")
+    } else {
+        craft_update::suite::GRIDCRAFT.bundle_id_override
+    },
+    repo: if cfg!(feature = "thinecraft-bundle") { "ThineCraft/GridCraft" } else { craft_update::suite::GRIDCRAFT.repo },
     ..craft_update::suite::GRIDCRAFT
 };
 

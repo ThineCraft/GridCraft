@@ -31,6 +31,10 @@ mod opener;
 mod print;
 mod process_identity;
 mod profile_root;
+// The ThineCraft bundle build hands files-only launches to the running window (not macOS, where
+// Finder opens already reach it through Apple events).
+#[cfg(all(feature = "thinecraft-bundle", not(target_os = "macos")))]
+mod single_instance;
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -53,6 +57,9 @@ struct App {
     nightly: nightly_session::Shared,
     /// Whether this window already told the user the previous session did not finish.
     nightly_notice_shown: bool,
+    /// Files other launches handed to this window (single_instance).
+    #[cfg(all(feature = "thinecraft-bundle", not(target_os = "macos")))]
+    intake: Option<craft_platform::open::FileIntake>,
 }
 
 impl eframe::App for App {
@@ -67,6 +74,8 @@ impl eframe::App for App {
             }
             apple_events::poll(&self.apple_events, &mut self.app, ctx);
         }
+        #[cfg(all(feature = "thinecraft-bundle", not(target_os = "macos")))]
+        self.open_handed_off_files(ctx);
         // While input an agent sent is being applied, the passes run with the agent folders.
         let windows = &mut self.windows;
         self.app.with_agent_input(|app| {
@@ -96,7 +105,7 @@ impl eframe::App for App {
         save_prefs(&self.app);
         // A ready update installs once the process has exited. The macOS exit below skips
         // dropping the app, so the helper is started here. A nightly has no updater at all.
-        if gridcraft_ui_egui::channel::stable_services_allowed() {
+        if gridcraft_ui_egui::channel::update_checks_enabled() && gridcraft_ui_egui::channel::stable_services_allowed() {
             self.app.start_pending_update();
         }
         // The Nightly session record is finished here: every way of quitting reaches `on_exit`,
@@ -113,6 +122,22 @@ impl eframe::App for App {
         // run-and-return. `on_exit` only runs once the app exists, never on a failed start.
         #[cfg(target_os = "macos")]
         std::process::exit(0);
+    }
+}
+
+#[cfg(all(feature = "thinecraft-bundle", not(target_os = "macos")))]
+impl App {
+    /// Opens the files other launches handed over, as File > Open does, and brings the window forward.
+    fn open_handed_off_files(&mut self, ctx: &egui::Context) {
+        let Some(intake) = &self.intake else { return };
+        for request in intake.take() {
+            if let craft_platform::open::Intake::Open(paths) = request {
+                for p in paths.iter().filter_map(|p| p.to_str()) {
+                    self.app.open_path(p);
+                }
+                ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+            }
+        }
     }
 }
 
@@ -143,7 +168,7 @@ fn agents_for(ctx: &egui::Context, settings: bool) -> gridcraft_ui_egui::agents:
     });
     let saved = dir.as_deref().map(read_settings).unwrap_or_default();
     let version = format!("GridCraft {}", env!("GRIDCRAFT_BUILT_VERSION"));
-    gridcraft_ui_egui::agents::Agents::new(dir, version, switch, saved, save)
+    gridcraft_ui_egui::agents::Agents::new(dir, version, switch, saved, save).with_default_folder(gridcraft_mcp::agents::default_agent_folder())
 }
 
 /// The `--control` server bound before the window opens.
@@ -424,7 +449,24 @@ struct DesktopArgs {
     /// option): the launch is refused rather than run with other folders.
     invalid: Option<String>,
     sample: Option<String>,
+    /// `--new-window` (the ThineCraft bundle build only): a window of its own, even for files.
+    new_window: bool,
     files: Vec<String>,
+}
+
+impl DesktopArgs {
+    /// Whether this launch may hand its files to a running GridCraft: it names files and asks for
+    /// nothing else (no control channel, sample, automation roots or `--new-window`).
+    #[cfg_attr(not(all(feature = "thinecraft-bundle", not(target_os = "macos"))), allow(dead_code))]
+    fn may_hand_off(&self) -> bool {
+        !self.files.is_empty()
+            && !self.new_window
+            && self.control_port.is_none()
+            && self.sample.is_none()
+            && self.read_root.is_none()
+            && self.write_root.is_none()
+            && self.invalid.is_none()
+    }
 }
 
 fn desktop_args(args: &[String], control_port: Option<u16>, control_token: Option<String>) -> DesktopArgs {
@@ -460,6 +502,7 @@ fn desktop_args(args: &[String], control_port: Option<u16>, control_token: Optio
                 i += 1;
                 parsed.sample = Some(args.get(i).cloned().unwrap_or_else(|| "sales".into()));
             }
+            "--new-window" if cfg!(feature = "thinecraft-bundle") => parsed.new_window = true,
             a if a.starts_with("-psn_") => {}
             a => parsed.files.push(a.to_string()),
         }
@@ -527,6 +570,7 @@ fn main() -> eframe::Result<()> {
     // The restart helper a self-update spawns: it finishes the swap and relaunches, then exits.
     // A nightly has no updater, so it never runs this and never inherits a stable swap.
     if !nightly
+        && gridcraft_ui_egui::channel::update_checks_enabled()
         && let Some(done) = craft_update::self_update::finish(&gridcraft_ui_egui::UPDATE_APP, &std::env::args_os().skip(1).collect::<Vec<_>>())
     {
         if let Err(e) = done {
@@ -555,6 +599,18 @@ fn main() -> eframe::Result<()> {
         eprintln!("gridcraft: {problem}");
         std::process::exit(2);
     }
+    // The ThineCraft bundle build: a launch that only names files hands them to the GridCraft already
+    // running and exits; the first one listens for the rest. Before the control port is bound, so
+    // the launch that hands over holds nothing.
+    #[cfg(all(feature = "thinecraft-bundle", not(target_os = "macos")))]
+    let instance = {
+        let files = single_instance::absolute(&files);
+        match single_instance::claim(&files, parsed.may_hand_off(), launch_profile::current().root()) {
+            single_instance::Claim::HandedOff => return Ok(()),
+            single_instance::Claim::Primary(server) => Some(server),
+            single_instance::Claim::Alone => None,
+        }
+    };
     // `--control`: bound now, so a taken port or a bad token fails before a window opens.
     let control = match control_port.map(|port| bind_control(port, control_token.as_deref(), &parsed)).transpose() {
         Ok(control) => std::cell::Cell::new(control),
@@ -589,7 +645,7 @@ fn main() -> eframe::Result<()> {
     app.watch_desktop_theme();
     // The updater is a stable-only service: a nightly is installed, replaced and updated by the
     // Launcher, so it never checks for one, never prompts and never writes craft-update's state.
-    if !nightly {
+    if !nightly && gridcraft_ui_egui::channel::update_checks_enabled() {
         app.start_update_check();
     }
     load_prefs(&mut app);
@@ -705,6 +761,8 @@ fn main() -> eframe::Result<()> {
                     apple_events: apple_events.connect(&cc.egui_ctx),
                     nightly: session_watch.clone(),
                     nightly_notice_shown,
+                    #[cfg(all(feature = "thinecraft-bundle", not(target_os = "macos")))]
+                    intake: instance.as_ref().map(|server| server.connect(&cc.egui_ctx)),
                 }))
             }),
         )
@@ -803,6 +861,30 @@ mod launch_separator_tests {
     fn the_launchers_separator_is_never_a_file() {
         let parsed = desktop_args(&launcher_argv(&[]), None, None);
         assert_eq!(parsed, DesktopArgs::default(), "the separator must not reach the file list");
+    }
+
+    #[test]
+    fn a_dashed_file_name_after_the_separator_is_one_file() {
+        let parsed = desktop_args(&launcher_argv(&["-odd.name"]), None, None);
+        assert_eq!(parsed.files, ["-odd.name"]);
+    }
+
+    #[test]
+    fn only_a_files_only_launch_may_hand_off() {
+        let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert!(desktop_args(&launcher_argv(&["a.xlsx", "-odd.name"]), None, None).may_hand_off());
+        assert!(desktop_args(&args(&["a.xlsx"]), None, None).may_hand_off());
+        assert!(!desktop_args(&[], None, None).may_hand_off(), "no files: a window of its own");
+        assert!(!desktop_args(&args(&["--sample", "sales", "a.xlsx"]), None, None).may_hand_off());
+        assert!(!desktop_args(&args(&["a.xlsx"]), Some(7979), None).may_hand_off());
+        // `--new-window` is the bundle build's option; elsewhere it is a file name, as before.
+        let new_window = desktop_args(&args(&["--new-window", "a.xlsx"]), None, None);
+        if cfg!(feature = "thinecraft-bundle") {
+            assert!(new_window.new_window && !new_window.may_hand_off());
+            assert_eq!(new_window.files, ["a.xlsx"]);
+        } else {
+            assert_eq!(new_window.files, ["--new-window", "a.xlsx"]);
+        }
     }
 
     #[test]

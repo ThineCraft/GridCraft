@@ -30,6 +30,25 @@ use crate::headless::Headless;
 pub const LAUNCHER_APP_ID: &str = "gridcraft";
 /// The app's name in messages and its default agent folder (`Documents/ArtCraft/Agents/GridCraft`).
 pub const APP_NAME: &str = "GridCraft";
+/// The agent folder for an empty folder setting: `Documents/ArtCraft/Agents/GridCraft`, or in the
+/// ThineCraft bundle build (`thinecraft-bundle`) `Documents/ThineCraft/Agents/GridCraft`.
+pub fn default_agent_folder() -> Option<PathBuf> {
+    agent_folder_for(shared::default_folder(APP_NAME), cfg!(feature = "thinecraft-bundle"))
+}
+
+/// [`default_agent_folder`] from the framework's ArtCraft folder (`<Documents>/ArtCraft/Agents/<App>`):
+/// with `thinecraft` the same place under `<Documents>/ThineCraft` instead.
+pub fn agent_folder_for(artcraft: Option<PathBuf>, thinecraft: bool) -> Option<PathBuf> {
+    if !thinecraft {
+        return artcraft;
+    }
+    let artcraft = artcraft?;
+    let app = artcraft.file_name()?;
+    // Up from `<App>` through `Agents` and `ArtCraft` to Documents.
+    let documents = artcraft.ancestors().nth(3)?;
+    Some(documents.join("ThineCraft").join("Agents").join(app))
+}
+
 /// The desktop app's file name beside the CLI (without `.exe`).
 pub const APP_EXE: &str = "gridcraft";
 /// The agent settings in the settings folder: `{"controlPort", "readRoot", "writeRoot",
@@ -298,7 +317,7 @@ impl LiveConfig {
             launch: None,
             launch_timeout: shared::LAUNCH_TIMEOUT,
             allowed: allowed_now,
-            default_folder: shared::default_folder(APP_NAME),
+            default_folder: default_agent_folder(),
             prepare: None,
         }
     }

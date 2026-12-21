@@ -8,6 +8,10 @@ description = "GridCraft MCP server: JSON-RPC 2.0 over stdio, driving a running 
 [lints]
 workspace = true
 
+[features]
+# Set by the app crate's thinecraft-bundle feature (the ThineCraft desktop installer's build).
+thinecraft-bundle = []
+
 [dependencies]
 craft-mcp-server = { workspace = true }
 # The ArtCraft Launcher's switch, the connection file and the live client (`agents`), and the

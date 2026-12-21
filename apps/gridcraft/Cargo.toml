@@ -10,6 +10,12 @@ description = "GridCraft desktop app"
 [lints]
 workspace = true
 
+[features]
+default = []
+# The build that ships inside the ThineCraft desktop installer: no update checks, the ThineCraft app id and
+# agent folder, and files-only launches handed to the running window. Off by default so upstream merges stay simple.
+thinecraft-bundle = ["gridcraft-ui-egui/thinecraft-bundle", "gridcraft-mcp/thinecraft-bundle", "dep:craft-platform", "dep:craft-host", "dep:uds_windows", "winsafe/advapi"]
+
 [dependencies]
 gridcraft-engine = { workspace = true }
 gridcraft-ui-egui = { workspace = true }
@@ -36,6 +42,9 @@ craft-nightly = { workspace = true }
 # Cargo.toml).
 craft-print = { workspace = true }
 craft-update = { workspace = true }
+# The bundle build's single-instance hand-off (single_instance.rs): the file intake queue and its wake.
+craft-platform = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da", version = "0.1.0", optional = true }
+craft-host = { workspace = true, optional = true }
 rfd = { workspace = true }
 arboard = { workspace = true, features = ["image-data"] }
 gridcraft-mcp = { workspace = true }
@@ -55,6 +64,8 @@ winit = { version = "0.30", default-features = false, features = ["wayland-csd-a
 [target.'cfg(target_os = "windows")'.dependencies]
 # Blocks on the start-up DirectX 12 adapter probe (`graphics.rs`); already in the tree via eframe.
 pollster = "1"
+# The hand-off's Unix domain socket on Windows (std has none); already in the lockfile through zbus.
+uds_windows = { version = "=1.2.1", optional = true }
 # The explicit AppUserModelID the nightly channel sets before its first window (`process_identity.rs`).
 winsafe = { version = "0.0.29", features = ["user", "shell"] }
 

@@ -5,7 +5,8 @@
 //! GridCraft supplies its agent settings (saved by the app, `options.agents`), runs the requests
 //! that arrive with its own control methods (`control::poll`), and confines their file commands to
 //! the agent folders: the folders set on the Agents page of File › Options, or
-//! `Documents/ArtCraft/Agents/GridCraft` for an empty one.
+//! `Documents/ArtCraft/Agents/GridCraft` for an empty one (the app passes its own default, `with_default_folder`;
+//! the ThineCraft bundle build's is `Documents/ThineCraft/Agents/GridCraft`).
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -14,6 +15,23 @@ use craft_automation::agents::{AgentLink, AgentLinkStatus, AgentSettings, AgentS
 use craft_automation::control::{ControlChannel, ControlRequest};
 use craft_ui::runtime::windows::WindowHost;
 use gridcraft_engine::file_access::AutomationRoots;
+
+/// The agent folder for an empty folder setting: `Documents/ArtCraft/Agents/GridCraft`, or in the ThineCraft
+/// bundle build (`thinecraft-bundle`) `Documents/ThineCraft/Agents/GridCraft`. The same rule as
+/// `gridcraft_mcp::agents::default_agent_folder` (this crate can't depend on that one).
+pub fn default_agent_folder() -> Option<PathBuf> {
+    agent_folder_for(craft_control::agents::default_folder("GridCraft"), cfg!(feature = "thinecraft-bundle"))
+}
+
+fn agent_folder_for(artcraft: Option<PathBuf>, thinecraft: bool) -> Option<PathBuf> {
+    if !thinecraft {
+        return artcraft;
+    }
+    let artcraft = artcraft?;
+    let app = artcraft.file_name()?;
+    // Up from `<App>` through `Agents` and `ArtCraft` to Documents.
+    Some(artcraft.ancestors().nth(3)?.join("ThineCraft").join("Agents").join(app))
+}
 
 /// The control method `gridcraft-cli mcp`'s `agent_folders` tool calls.
 pub const FOLDERS_METHOD: &str = "agent.folders";
@@ -54,7 +72,7 @@ impl Agents {
             save,
             channel: None,
             roots: AutomationRoots::none(),
-            default_folder: craft_control::agents::default_folder("GridCraft"),
+            default_folder: default_agent_folder(),
         }
     }
 
@@ -164,5 +182,21 @@ impl crate::SheetApp {
     pub fn with_agent_input<T>(&mut self, pass: impl FnOnce(&mut Self) -> T) -> T {
         let roots = self.agent_input.clone();
         gridcraft_engine::file_access::confine(roots.as_ref(), || pass(self))
+    }
+}
+
+#[cfg(test)]
+mod folder_tests {
+    use super::*;
+
+    #[test]
+    fn the_default_agent_folder_follows_the_build() {
+        let documents = std::env::temp_dir().join("Documents");
+        let artcraft = documents.join("ArtCraft").join("Agents").join("GridCraft");
+        assert_eq!(agent_folder_for(Some(artcraft.clone()), true), Some(documents.join("ThineCraft").join("Agents").join("GridCraft")));
+        assert_eq!(agent_folder_for(Some(artcraft.clone()), false), Some(artcraft));
+        assert_eq!(agent_folder_for(None, true), None);
+        let expected = if cfg!(feature = "thinecraft-bundle") { "ThineCraft" } else { "ArtCraft" };
+        assert!(default_agent_folder().is_none_or(|f| f.ends_with(std::path::Path::new(expected).join("Agents").join("GridCraft"))));
     }
 }

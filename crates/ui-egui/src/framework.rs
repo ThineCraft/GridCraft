@@ -31,7 +31,7 @@ use crate::SheetApp;
 pub use craft_ui::shell::embed::before_ui;
 
 /// The id every OS window of the app carries, as the main window's builder sets it.
-const APP_ID: &str = "ai.storyteller.gridcraft";
+const APP_ID: &str = crate::channel::STABLE_RUNNING_ID;
 
 /// The scripts of the interface languages, for the font stack.
 static SCRIPTS: I18nScripts = I18nScripts;

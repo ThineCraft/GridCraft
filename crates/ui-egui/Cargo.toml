@@ -8,6 +8,10 @@ description = "GridCraft egui frontend (Excel-style UI); swappable — nothing b
 [lints]
 workspace = true
 
+[features]
+# Set by the app crate's thinecraft-bundle feature (the ThineCraft desktop installer's build).
+thinecraft-bundle = []
+
 [dependencies]
 # The UI runtime that hosts this egui UI (`src/framework.rs`) and the framework dialogs, from the
 # one craft-libs revision every craft-libs dependency uses (see the root Cargo.toml).

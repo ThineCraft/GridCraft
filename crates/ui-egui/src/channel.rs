@@ -11,6 +11,10 @@ use std::sync::atomic::{AtomicU8, Ordering};
 
 /// The stable window/Wayland app id, matching the `.desktop` file and the hicolor icon name.
 pub const APP_ID: &str = "ai.storyteller.gridcraft";
+/// The id the running stable app carries: its window and taskbar id and its update id. The ThineCraft
+/// bundle build (`thinecraft-bundle`) uses ThineCraft's; [APP_ID] stays what settings and data
+/// folders are named by.
+pub const STABLE_RUNNING_ID: &str = if cfg!(feature = "thinecraft-bundle") { "io.thinecraft.gridcraft" } else { APP_ID };
 /// The nightly window id and Windows AUMID.
 pub const NIGHTLY_APP_ID: &str = "ai.storyteller.gridcraft.nightly-v1";
 /// The nightly Flatpak package (and macOS bundle) identity, `packaging/linux/flatpak-bundle.sh`.
@@ -44,7 +48,7 @@ pub fn current() -> Channel {
 
 pub const fn id_for(channel: Channel) -> &'static str {
     match channel {
-        Channel::Stable => APP_ID,
+        Channel::Stable => STABLE_RUNNING_ID,
         Channel::NightlyV1 => NIGHTLY_APP_ID,
     }
 }
@@ -76,6 +80,12 @@ pub const fn stable_services_for(channel: Channel) -> bool {
 
 pub fn stable_services_allowed() -> bool {
     stable_services_for(current())
+}
+
+/// Whether this build looks for updates. The ThineCraft bundle build never does: the installer
+/// updates the apps, and nothing replaces the check.
+pub const fn update_checks_enabled() -> bool {
+    !cfg!(feature = "thinecraft-bundle")
 }
 
 /// The version to show: the selected build's own identity, else the crate version (a web build,
@@ -125,7 +135,7 @@ mod tests {
 
     #[test]
     fn the_two_channels_have_distinct_ids_and_names() {
-        assert_eq!(id_for(Channel::Stable), "ai.storyteller.gridcraft");
+        assert_eq!(id_for(Channel::Stable), if cfg!(feature = "thinecraft-bundle") { "io.thinecraft.gridcraft" } else { "ai.storyteller.gridcraft" });
         assert_eq!(id_for(Channel::NightlyV1), "ai.storyteller.gridcraft.nightly-v1");
         assert_ne!(id_for(Channel::Stable), id_for(Channel::NightlyV1));
         // Three strings, not two: the Flatpak package id is not the window id, and neither is stable's.
@@ -136,6 +146,20 @@ mod tests {
         assert_eq!(name_for(Channel::NightlyV1), "GridCraft Nightly");
         assert!(stable_services_for(Channel::Stable));
         assert!(!stable_services_for(Channel::NightlyV1));
+    }
+
+    /// The bundle build never checks for updates and names itself ThineCraft's; the plain build is as before.
+    #[test]
+    fn the_bundle_build_turns_updates_off_and_renames_the_app() {
+        let bundle = cfg!(feature = "thinecraft-bundle");
+        assert_eq!(update_checks_enabled(), !bundle);
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            assert_eq!(crate::UPDATE_APP.bundle_id(), if bundle { "io.thinecraft.gridcraft" } else { "ai.storyteller.gridcraft" });
+            assert_eq!(crate::UPDATE_APP.repo, if bundle { "ThineCraft/GridCraft" } else { "storytold/gridcraft" });
+        }
+        // Settings and data keep their names (profile_root reads this one).
+        assert_eq!(APP_ID, "ai.storyteller.gridcraft");
     }
 
     #[test]

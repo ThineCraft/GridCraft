@@ -11,8 +11,19 @@ use serde_json::{Value, json};
 
 type Entry = (&'static str, &'static str, Option<&'static str>);
 
-/// (label, command or `dialog:name`, accelerator). `-` is a separator.
+/// The menu bar, less what this build does not offer: the ThineCraft bundle build has no update check.
 fn tree() -> Vec<(&'static str, Vec<Entry>)> {
+    let mut tree = full_tree();
+    if !gridcraft_ui_egui::channel::update_checks_enabled() {
+        for (_, entries) in &mut tree {
+            entries.retain(|e| e.1 != "app.checkForUpdates");
+        }
+    }
+    tree
+}
+
+/// (label, command or `dialog:name`, accelerator). `-` is a separator.
+fn full_tree() -> Vec<(&'static str, Vec<Entry>)> {
     vec![
         (
             "File",
@@ -404,7 +415,10 @@ mod tests {
     fn help_menu_checks_for_updates_through_the_registered_command() {
         let tree = super::tree();
         let (_, help) = tree.iter().find(|(title, _)| *title == "Help").expect("Help menu");
-        let item = help.iter().find(|e| e.0 == "Check for Updates…").expect("Check for Updates… in the Help menu");
+        let Some(item) = help.iter().find(|e| e.0 == "Check for Updates…") else {
+            assert!(!gridcraft_ui_egui::channel::update_checks_enabled(), "only the bundle build drops the item");
+            return;
+        };
         assert_eq!(item.1, "app.checkForUpdates");
         let mut app = super::SheetApp::new(gridcraft_engine::Session::new(), Default::default());
         assert!(app.run(item.1, serde_json::json!({})).is_ok());
