@@ -196,9 +196,19 @@ pub fn parse_answer(line: &str, address: &Address) -> Result<RoomPass, PassError
     if !on_origin(&room_url, &socket_origin) || !on_origin(&base_url, &address.origin) || !on_origin(&checkpoint_url, &address.origin) {
         return Err(PassError::WrongOrigin);
     }
+    // The socket library takes only a lower-case scheme.
+    let room_url = lower_scheme(&room_url);
     let pass = RoomPass { pass: Secret(pass), room_url, base_url, checkpoint_url, can_edit };
     pass.document().ok_or(PassError::Other)?;
     Ok(pass)
+}
+
+/// `url` with its scheme in lower case.
+fn lower_scheme(url: &str) -> String {
+    match url.split_once("://") {
+        Some((scheme, rest)) => format!("{}://{rest}", scheme.to_ascii_lowercase()),
+        None => url.to_string(),
+    }
 }
 
 /// The request line for `address`.
@@ -353,6 +363,16 @@ impl Channel for WinChannel {
     }
 }
 
+#[cfg(windows)]
+impl Drop for WinChannel {
+    /// Closes the handle now. Without this the pipe library hands a stream with unread writes to
+    /// a background thread that keeps it open until the other side reads them, so a DriveCraft
+    /// that stopped answering would go on holding the file.
+    fn drop(&mut self) {
+        self.0.assume_flushed();
+    }
+}
+
 /// Opens the pipe `name` for overlapped I/O, with the server allowed to identify this client but
 /// not to act as it, and refuses it unless its server runs as this user. Nothing is sent before.
 #[cfg(windows)]
@@ -481,6 +501,8 @@ mod tests {
             "base_url":"https://SHARE.example.com/api/docs/d1/live-base","checkpoint_url":"https://share.example.com/api/docs/d1/live-checkpoint",
             "expires_at":"2026-12-22T00:00:00Z","can_edit":true}});
         assert!(parse_answer(&answer.to_string(), &mixed).is_ok());
+        let upper = answer.to_string().replace("wss://share", "WSS://share");
+        assert_eq!(parse_answer(&upper, &mixed).unwrap().room_url, "wss://share.example.com/ws/docs/d1", "the socket gets a lower-case scheme");
     }
 
     #[test]
@@ -577,6 +599,66 @@ mod tests {
         assert_eq!(server.join().unwrap(), ["", "", "marker\n"], "nothing is sent to a pipe before its owner is checked");
         // The System process is never this user's.
         assert!(!same_user(4).unwrap_or(false));
+    }
+
+    /// The real client over a real pipe: reads never wait, an answer written in two parts is read
+    /// as one line, and a dropped client closes its end at once even with a request unread.
+    #[cfg(windows)]
+    #[test]
+    fn real_pipe_nonblocking_reads_return_promptly_and_join_split_lines() {
+        use interprocess::os::windows::named_pipe::{PipeListenerOptions, pipe_mode::Bytes};
+        use std::io::{BufRead as _, Write as _};
+        let name = format!(r"\\.\pipe\gridcraft-live-real-{}", std::process::id());
+        let listener = PipeListenerOptions::new().path(std::path::Path::new(&name)).create_duplex::<Bytes>().unwrap();
+        let (next, go) = std::sync::mpsc::channel::<()>();
+        let server = std::thread::spawn(move || {
+            // First connection: DriveCraft answers late, in two parts.
+            let mut first = std::io::BufReader::new(listener.accept().unwrap());
+            let mut request = String::new();
+            first.read_line(&mut request).unwrap();
+            let answer = format!("{}\n", serde_json::json!({"error":{"reason":"not_live","detail":""}}));
+            let (head, tail) = answer.split_at(answer.len() / 2);
+            first.get_mut().write_all(head.as_bytes()).unwrap();
+            std::thread::sleep(Duration::from_millis(300));
+            first.get_mut().write_all(tail.as_bytes()).unwrap();
+            // Second connection: DriveCraft never reads the request; once the client is dropped
+            // its end is closed, so writing to it fails.
+            let second = listener.accept().unwrap();
+            go.recv().unwrap();
+            std::thread::sleep(Duration::from_millis(200));
+            let after_drop = (&second).write_all(b"late\n");
+            (request, after_drop.is_err())
+        });
+        let connect = || {
+            for _ in 0..200 {
+                match open_pipe(&name, same_user) {
+                    Ok(Some(pipe)) => {
+                        pipe.set_nonblocking(true).unwrap();
+                        return WinChannel(pipe);
+                    }
+                    Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+                    Err(error) => panic!("{error:?}"),
+                }
+            }
+            panic!("the test pipe never opened");
+        };
+        let a = Address::parse("https://share.example.com/lib-1/item-1").unwrap();
+
+        let mut channel = connect();
+        let started = super::super::now();
+        assert_eq!(Channel::read(&mut channel, &mut [0_u8; 64]).unwrap(), 0);
+        assert!(started.elapsed() < Duration::from_secs(1), "an empty pipe is read without waiting");
+        let mut client = PipeClient::new(Box::new(channel), Some(super::super::now() + Duration::from_secs(5)));
+        assert_eq!(client.room_pass(&a).err(), Some(PassError::NotLive), "the answer's two parts are read as one line");
+
+        let mut second = connect();
+        Channel::write(&mut second, request(&a).as_bytes()).unwrap();
+        drop(second);
+        next.send(()).unwrap();
+        let (heard, closed) = server.join().unwrap();
+        assert_eq!(heard, request(&a));
+        assert!(closed, "a dropped client's end closes at once, its request unread");
+        drop(client);
     }
 
     /// A stand-in pipe: what DriveCraft has sent so far, and whether it ever answers.
