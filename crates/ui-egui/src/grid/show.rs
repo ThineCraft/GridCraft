@@ -12,8 +12,8 @@ use super::selection::{SelectionPaintInput, paint_selection};
 use super::tables::{TableHeading, paint_filter_button, table_headings};
 use super::{
     Align2, Arc, CfCache, Color32, DISPLAY_SCALE, Drag, MAX_COLS, MAX_ROWS, Painter, PaneQuad, RangeRef, Rect, Sense, Sheet, SheetApp, Stroke,
-    StrokeKind, Tokens, WHEEL_ZOOM_IDLE, WheelZoom, Workbook, col_to_letters, heading_font_size, json, pos2, theme, vec2, wheel_zoom_step,
-    zoom_glide_step,
+    StrokeKind, Tokens, WEB_WHEEL_NOTCH, WHEEL_ZOOM_IDLE, WheelZoom, Workbook, col_to_letters, heading_font_size, json, pos2, theme, vec2,
+    wheel_zoom_step, zoom_glide_step,
 };
 #[cfg(test)]
 use super::{CellRef, Pos2};
@@ -89,8 +89,11 @@ pub fn show(app: &mut SheetApp, ui: &mut egui::Ui) {
     let (scroll_delta, zoom_delta, modifiers, now) = ui.input(|i| (i.smooth_scroll_delta, i.zoom_delta(), i.modifiers, i.time));
     if (resp.hovered() || resp.contains_pointer()) && !crate::text_box::contains_pointer(app, ui.ctx()) {
         if zoom_delta != 1.0 {
-            // egui's zoom factor is e^(speed × points); one notch is `line_scroll_speed` points.
-            let notch = ui.ctx().options(|o| o.input_options.scroll_zoom_speed * o.input_options.line_scroll_speed);
+            // egui's zoom factor is e^(speed × points). Natively one notch is `line_scroll_speed`
+            // points; a browser reports a notch as about 100 pixels instead, which counted as two
+            // or three notches and jumped that many steps.
+            let notch_points = |line: f32| if cfg!(target_arch = "wasm32") { WEB_WHEEL_NOTCH } else { line };
+            let notch = ui.ctx().options(|o| o.input_options.scroll_zoom_speed * notch_points(o.input_options.line_scroll_speed));
             let turned = zoom_delta.ln() / notch;
             let mut zooming = WheelZoom::at(app, place, sh.zoom, now);
             if now - zooming.time > WHEEL_ZOOM_IDLE {

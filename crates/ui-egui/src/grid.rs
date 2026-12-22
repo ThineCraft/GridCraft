@@ -77,6 +77,10 @@ pub const DISPLAY_SCALE: f32 = if cfg!(any(target_os = "windows", target_os = "l
 /// Zoom In / Zoom Out buttons keep their 10% steps.
 pub const WHEEL_ZOOM_LADDER: [u16; 22] = [10, 12, 15, 18, 21, 25, 30, 35, 42, 50, 60, 70, 85, 100, 120, 140, 170, 200, 240, 280, 340, 400];
 
+/// Points a browser reports for one wheel notch (Chrome, Edge and Safari send 100 pixels; Firefox
+/// sends lines, which egui already counts as notches on the native side only).
+pub const WEB_WHEEL_NOTCH: f32 = 100.0;
+
 /// Seconds without Ctrl+wheel input after which part of a notch turned so far is forgotten.
 const WHEEL_ZOOM_IDLE: f64 = 0.75;
 

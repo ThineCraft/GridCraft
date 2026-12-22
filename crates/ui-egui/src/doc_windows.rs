@@ -206,7 +206,7 @@ impl DocWindows {
             match event {
                 WindowEvent::Focused(_) => {}
                 WindowEvent::CloseRequested(id) => {
-                    if let Some(w) = self.close_requested(app, id) {
+                    if let Some(w) = self.close_requested(app, id, &ctx) {
                         requested = Some(w);
                     }
                 }
@@ -231,12 +231,20 @@ impl DocWindows {
     /// answer (or moved focus); `None` when nothing changed.
     /// The root window's close request is held by the app's close path ([`SheetApp::close_decision`]),
     /// so closing it closes only its workbook window, as for any other window.
-    fn close_requested(&mut self, app: &mut SheetApp, id: WindowId) -> Option<u64> {
+    fn close_requested(&mut self, app: &mut SheetApp, id: WindowId, ctx: &egui::Context) -> Option<u64> {
         if app.allow_close {
             // Quitting: every workbook has been answered for; the root's close ends the app.
             return None;
         }
         let window = *self.list.get(id)?;
+        // A host that owns the open file (a live session) refuses closing its workbook, so the
+        // close button of the workbook's last window quits instead; the host leaves the room and
+        // releases the file as the app exits.
+        if app.files_locked && app.swaps_workbook("window.close", &json!({"window": window})) {
+            app.allow_close = true;
+            ctx.send_viewport_cmd_to(egui::ViewportId::ROOT, egui::ViewportCommand::Close);
+            return None;
+        }
         app.enter_window(window);
         app.run_or_alert("window.close", json!({"window": window}));
         app.session.active_window()

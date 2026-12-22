@@ -25,7 +25,7 @@ impl SheetApp {
     /// Whether `id` would put another workbook in place of the open one: New (blank or a
     /// sample), Open, or Close, including closing a workbook's last window. Refused while
     /// [`SheetApp::files_locked`].
-    fn swaps_workbook(&self, id: &str, params: &Json) -> bool {
+    pub(crate) fn swaps_workbook(&self, id: &str, params: &Json) -> bool {
         match id {
             "file.new" | "file.open" | "file.close" => true,
             // Closing one of several windows on the workbook leaves it open.
