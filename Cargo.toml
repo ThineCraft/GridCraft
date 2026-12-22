@@ -30,9 +30,9 @@ gridcraft-mcp = { path = "crates/mcp" }
 gridcraft-pdf = { path = "crates/pdf" }
 gridcraft-math = { path = "crates/math" }
 # ShareCraft co-authoring crates. Pin the live protocol and room implementation together.
-collab-core = { git = "https://github.com/ThineCraft/ShareCraft", rev = "499380f62ea4ea47fc1e936a89382103b6360a7c" }
-collab-live = { git = "https://github.com/ThineCraft/ShareCraft", rev = "499380f62ea4ea47fc1e936a89382103b6360a7c" }
-protocol = { git = "https://github.com/ThineCraft/ShareCraft", rev = "499380f62ea4ea47fc1e936a89382103b6360a7c" }
+collab-core = { git = "https://github.com/ThineCraft/ShareCraft", rev = "5e3165a3f843927b7fd6d0b3f13a19effedc9f36" }
+collab-live = { git = "https://github.com/ThineCraft/ShareCraft", rev = "5e3165a3f843927b7fd6d0b3f13a19effedc9f36" }
+protocol = { git = "https://github.com/ThineCraft/ShareCraft", rev = "5e3165a3f843927b7fd6d0b3f13a19effedc9f36" }
 # Every craft-libs crate (craft-update, craft-window and the file-format crates here, craft-ui in
 # ui-egui, craft-print in the app, craft-web-api and craft-web-host in the web app) comes from one
 # craft-libs revision.
