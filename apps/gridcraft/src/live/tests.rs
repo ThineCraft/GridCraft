@@ -570,10 +570,10 @@ fn one_silent_close_after_join_retries() {
 }
 
 #[test]
-fn upgrade_5xx_keeps_retrying() {
+fn upgrade_429_and_5xx_keep_retrying() {
     let mut h = harness(None, Join::Answer);
     h.until("live", live);
-    for status in [502, 503, 524] {
+    for status in [429, 502, 503, 524] {
         h.room.lock().unwrap().refuse_dial = Some(status);
         if live(&h) {
             h.push(None);

@@ -16,6 +16,13 @@
 //!
 //! The pass is never logged, never on a command line and never stored.
 
+// A room admits only editors naming the same engine: a bundle that cannot name its own would
+// never be let in, so it does not build.
+const _: () = assert!(
+    !matches!(gridcraft_engine::coauthor::ENGINE_ID.as_bytes(), b"unknown"),
+    "the live engine id is \"unknown\": build the ThineCraft bundle from a git checkout or set GRIDCRAFT_BUILD_SHA"
+);
+
 pub mod notes;
 pub mod pipe;
 pub mod socket;

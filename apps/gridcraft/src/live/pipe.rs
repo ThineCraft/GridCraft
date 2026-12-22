@@ -571,19 +571,34 @@ mod tests {
             .path(std::path::Path::new(&name))
             .create_duplex::<interprocess::os::windows::named_pipe::pipe_mode::Bytes>()
             .unwrap();
-        let server = std::thread::spawn(move || {
-            // The first line each connection sends; the test writes a marker on the accepted one.
-            (0..3)
-                .map(|_| {
-                    let mut got = String::new();
-                    let _ = std::io::BufReader::new(listener.accept().unwrap()).read_line(&mut got);
-                    got
-                })
-                .collect::<Vec<_>>()
+        // For each connection the server says it accepted it (`None`), then the first line sent on
+        // it. The thread is never joined: nothing here waits on it without a limit.
+        let (tell, heard) = std::sync::mpsc::channel::<Option<String>>();
+        std::thread::spawn(move || {
+            for _ in 0..3 {
+                let Ok(stream) = listener.accept() else { return };
+                let _ = tell.send(None);
+                let mut got = String::new();
+                let _ = std::io::BufReader::new(stream).read_line(&mut got);
+                let _ = tell.send(Some(got));
+            }
         });
+        let next = || heard.recv_timeout(Duration::from_secs(5)).expect("the test pipe's server answers");
+        let lines = std::cell::RefCell::new(Vec::new());
+        // The owner is asked while the client is still connected. Waiting there for the server's
+        // accept keeps a client from leaving first: the listener would drop it unheard and wait for
+        // another.
+        let accepted = || {
+            while let Some(line) = next() {
+                lines.borrow_mut().push(line);
+            }
+        };
         let open = |owner: &dyn Fn(u32) -> std::io::Result<bool>| {
             for _ in 0..200 {
-                match open_pipe(&name, owner) {
+                match open_pipe(&name, |pid| {
+                    accepted();
+                    owner(pid)
+                }) {
                     Ok(None) => std::thread::sleep(Duration::from_millis(10)),
                     other => return other,
                 }
@@ -596,7 +611,8 @@ mod tests {
         let pipe = open(&same_user).unwrap().unwrap();
         (&pipe).write_all(b"marker\n").unwrap();
         drop(pipe);
-        assert_eq!(server.join().unwrap(), ["", "", "marker\n"], "nothing is sent to a pipe before its owner is checked");
+        lines.borrow_mut().push(next().expect("the accepted connection's line"));
+        assert_eq!(*lines.borrow(), ["", "", "marker\n"], "nothing is sent to a pipe before its owner is checked");
         // The System process is never this user's.
         assert!(!same_user(4).unwrap_or(false));
     }
@@ -611,7 +627,9 @@ mod tests {
         let name = format!(r"\\.\pipe\gridcraft-live-real-{}", std::process::id());
         let listener = PipeListenerOptions::new().path(std::path::Path::new(&name)).create_duplex::<Bytes>().unwrap();
         let (next, go) = std::sync::mpsc::channel::<()>();
-        let server = std::thread::spawn(move || {
+        let (accepted, second_accepted) = std::sync::mpsc::channel::<()>();
+        let (report, outcome) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
             // First connection: DriveCraft answers late, in two parts.
             let mut first = std::io::BufReader::new(listener.accept().unwrap());
             let mut request = String::new();
@@ -624,10 +642,11 @@ mod tests {
             // Second connection: DriveCraft never reads the request; once the client is dropped
             // its end is closed, so writing to it fails.
             let second = listener.accept().unwrap();
+            accepted.send(()).unwrap();
             go.recv().unwrap();
             std::thread::sleep(Duration::from_millis(200));
             let after_drop = (&second).write_all(b"late\n");
-            (request, after_drop.is_err())
+            report.send((request, after_drop.is_err())).unwrap();
         });
         let connect = || {
             for _ in 0..200 {
@@ -653,9 +672,11 @@ mod tests {
 
         let mut second = connect();
         Channel::write(&mut second, request(&a).as_bytes()).unwrap();
+        // A client gone before the accept would leave the server waiting for another.
+        second_accepted.recv_timeout(Duration::from_secs(5)).expect("the second connection is accepted");
         drop(second);
         next.send(()).unwrap();
-        let (heard, closed) = server.join().unwrap();
+        let (heard, closed) = outcome.recv_timeout(Duration::from_secs(5)).expect("the test pipe's server finishes");
         assert_eq!(heard, request(&a));
         assert!(closed, "a dropped client's end closes at once, its request unread");
         drop(client);

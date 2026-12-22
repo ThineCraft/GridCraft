@@ -11,7 +11,8 @@
 //!   pipe connection (the pass is good for joining). Transfers renew it when it is old.
 //! - Reconnects wait 1, 2, 4, 8 and 15 seconds, then 15 seconds each time. Five refusals of the
 //!   same kind in a row stop it, as the browser's rule does; a plain close is not a refusal,
-//!   neither is a room that is busy (`unavailable`), and of the upgrade's answers only a 4xx is.
+//!   neither is a room that is busy (`unavailable`), and of the upgrade's answers only a 4xx other
+//!   than 429 (too many requests) is.
 //! - A room that closes without a frame right after the join is an older server refusing a join
 //!   that names an engine: it is taken as an engine mismatch.
 //! - The pipe is released only on [`Command::Release`], [`Command::Leave`] or the end of trying.
@@ -414,8 +415,9 @@ impl Thread {
                 Flow::Go
             }
             // Only a 4xx answer is a refusal of this person or this file. A server error (also
-            // a proxy's, such as Cloudflare's 52x) passes: it is retried like a network failure.
-            Err(DialError::Refused(status @ 400..=499)) => {
+            // a proxy's, such as Cloudflare's 52x) or 429 (too many requests) passes: it is
+            // retried like a network failure.
+            Err(DialError::Refused(status @ 400..=499)) if status != 429 => {
                 log::info!("live: the room refused the connection ({status})");
                 match self.refused(link, &format!("http_{status}")) {
                     Flow::Go => Flow::Go,
