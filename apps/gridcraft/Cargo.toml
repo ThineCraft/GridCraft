@@ -14,7 +14,22 @@ workspace = true
 default = []
 # The build that ships inside the ThineCraft desktop installer: no update checks, the ThineCraft app id and
 # agent folder, and files-only launches handed to the running window. Off by default so upstream merges stay simple.
-thinecraft-bundle = ["gridcraft-ui-egui/thinecraft-bundle", "gridcraft-mcp/thinecraft-bundle", "dep:craft-platform", "dep:craft-host", "dep:uds_windows", "winsafe/advapi"]
+thinecraft-bundle = [
+    "gridcraft-ui-egui/thinecraft-bundle",
+    "gridcraft-mcp/thinecraft-bundle",
+    "dep:craft-platform",
+    "dep:craft-host",
+    "dep:uds_windows",
+    "winsafe/advapi",
+    # Desktop live co-authoring (src/live): the ShareCraft room's socket and transfers, the live
+    # seat shared with the browser editor, and DriveCraft's pipe.
+    "dep:gridcraft-live-seat",
+    "dep:tungstenite",
+    "dep:rustls",
+    "dep:rustls-native-certs",
+    "dep:ureq",
+    "dep:interprocess",
+]
 
 [dependencies]
 gridcraft-engine = { workspace = true }
@@ -45,6 +60,15 @@ craft-update = { workspace = true }
 # The bundle build's single-instance hand-off (single_instance.rs): the file intake queue and its wake.
 craft-platform = { git = "https://github.com/storytold/craft-libs", rev = "842aedc3b7fdd1500d095ba4fd62a7b60e8b04da", version = "0.1.0", optional = true }
 craft-host = { workspace = true, optional = true }
+# The bundle build's live co-authoring (src/live).
+gridcraft-live-seat = { workspace = true, optional = true }
+# The room's WebSocket, with Authorization: Bearer on the upgrade; TLS through rustls with the
+# system's roots. The client config names its crypto provider (ring), as both are in the tree.
+tungstenite = { version = "0.30", optional = true, features = ["rustls-tls-native-roots"] }
+rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std", "tls12"] }
+rustls-native-certs = { version = "0.8", optional = true }
+# live-base and live-checkpoint; already in the lockfile through craft-update.
+ureq = { version = "3.5", optional = true }
 rfd = { workspace = true }
 arboard = { workspace = true, features = ["image-data"] }
 gridcraft-mcp = { workspace = true }
@@ -68,6 +92,9 @@ pollster = "1"
 uds_windows = { version = "=1.2.1", optional = true }
 # The explicit AppUserModelID the nightly channel sets before its first window (`process_identity.rs`).
 winsafe = { version = "0.0.29", features = ["user", "shell"] }
+# DriveCraft's pipe (src/live/pipe.rs): the server's process id, to check it runs as this user
+# before anything is sent; a safe wrapper over GetNamedPipeServerProcessId.
+interprocess = { version = "2", optional = true, default-features = false }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 muda = { version = "0.21", default-features = false }

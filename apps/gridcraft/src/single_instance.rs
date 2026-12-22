@@ -121,6 +121,32 @@ pub fn claim(files: &[String], may_hand_off: bool, profile_root: Option<&std::pa
     }
 }
 
+/// [`claim`] for a file opened live from ShareCraft (`--sharecraft`): it has a window of its own,
+/// on a socket of its own named after the ShareCraft address, and a second open of the same file
+/// is handed to that window, which comes forward without opening a copy or a second live seat.
+/// Ordinary launches never reach a live window, and a live launch never hands its file to an
+/// ordinary one.
+pub fn claim_live(address: &str, files: &[String], profile_root: Option<&std::path::Path>) -> Claim {
+    match socket_path(profile_root) {
+        Some(path) => claim_at(&live_socket(&path, address), files, true),
+        None => Claim::Alone,
+    }
+}
+
+/// The live window's socket for `address`, beside the ordinary one: the ordinary name with the
+/// address's FNV-1a hash added (the address is a URL, never a file name).
+fn live_socket(path: &std::path::Path, address: &str) -> std::path::PathBuf {
+    let hash = address.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| (hash ^ u64::from(byte)).wrapping_mul(0x0000_0100_0000_01b3));
+    let stem = path.file_stem().map_or_else(|| "instance".into(), |s| s.to_string_lossy().into_owned());
+    path.with_file_name(format!("{stem}-live-{hash:016x}.sock"))
+}
+
+/// The files a handed-off launch opens here: none in a live window (its socket is its own
+/// file's, so the launch was a second open of that file, and the window only comes forward).
+pub fn handed_off_opens(live: bool, paths: Vec<std::path::PathBuf>) -> Vec<std::path::PathBuf> {
+    if live { Vec::new() } else { paths }
+}
+
 /// The socket in `%LOCALAPPDATA%\GridCraft` (beside the settings' sibling folders), or inside the
 /// nightly profile's `single-instance` folder when running isolated; none when `%LOCALAPPDATA%`
 /// is unset.
@@ -397,6 +423,28 @@ mod tests {
         // A launch with options (or no files) keeps its own window and doesn't take over the socket.
         assert!(matches!(claim_at(&path, &[text("b.xlsx")], false), Claim::Alone));
         assert!(intake.take().is_empty());
+    }
+
+    #[test]
+    fn second_open_of_a_live_file_focuses_existing_window() {
+        let ordinary = socket("live");
+        let address = "https://share.example.com/lib-1/item-2";
+        let file = std::env::temp_dir().join("live.xlsx").to_string_lossy().into_owned();
+        let live = live_socket(&ordinary, address);
+        assert_ne!(live, ordinary, "a live window is never an ordinary launch's");
+        assert_ne!(live, live_socket(&ordinary, "https://share.example.com/lib-1/item-3"), "each live file has its own window");
+        let Claim::Primary(first) = claim_at(&live, std::slice::from_ref(&file), true) else { panic!("the first live launch listens") };
+        let intake = first.connect(&egui::Context::default());
+        // DriveCraft launches the same file again: it goes to the live window.
+        assert!(matches!(claim_at(&live, std::slice::from_ref(&file), true), Claim::HandedOff));
+        let handed: Vec<_> = intake.take();
+        assert_eq!(handed.len(), 1, "the second open reached the live window");
+        for request in handed {
+            if let Intake::Open(paths) = request {
+                assert!(handed_off_opens(true, paths.clone()).is_empty(), "the live window comes forward without opening a copy");
+                assert_eq!(handed_off_opens(false, paths.clone()), paths, "an ordinary window opens what it is handed");
+            }
+        }
     }
 
     #[test]

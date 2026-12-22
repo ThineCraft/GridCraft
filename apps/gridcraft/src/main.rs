@@ -23,6 +23,9 @@ mod build_flavor;
 #[cfg(any(target_os = "windows", target_os = "macos", test))]
 mod graphics;
 mod launch_profile;
+// Desktop live co-authoring for files opened from a ShareCraft library (`--sharecraft`).
+#[cfg(feature = "thinecraft-bundle")]
+mod live;
 mod logging;
 #[cfg(target_os = "macos")]
 mod native_menu;
@@ -60,6 +63,24 @@ struct App {
     /// Files other launches handed to this window (single_instance).
     #[cfg(all(feature = "thinecraft-bundle", not(target_os = "macos")))]
     intake: Option<craft_platform::open::FileIntake>,
+    /// The file's live session when it was opened from a ShareCraft library (`--sharecraft`).
+    live: Live,
+}
+
+#[cfg(feature = "thinecraft-bundle")]
+type Live = Option<live::LiveHost>;
+#[cfg(not(feature = "thinecraft-bundle"))]
+type Live = ();
+
+/// Runs one call into the app with the live session's state applied (see `live::LiveHost::during`);
+/// without a live session, the call alone.
+fn with_live<T>(live: &mut Live, app: &mut SheetApp, call: impl FnOnce(&mut SheetApp) -> T) -> T {
+    #[cfg(feature = "thinecraft-bundle")]
+    if let Some(live) = live {
+        return live.during(app, call);
+    }
+    let _ = live;
+    call(app)
 }
 
 impl eframe::App for App {
@@ -78,29 +99,42 @@ impl eframe::App for App {
         self.open_handed_off_files(ctx);
         // While input an agent sent is being applied, the passes run with the agent folders.
         let windows = &mut self.windows;
-        self.app.with_agent_input(|app| {
-            app.logic(ctx);
-            windows.logic(app, ctx);
-            app.close_path(ctx);
+        with_live(&mut self.live, &mut self.app, |app| {
+            app.with_agent_input(|app| {
+                app.logic(ctx);
+                windows.logic(app, ctx);
+                app.close_path(ctx);
+            })
         });
     }
     /// Forwards raw input to the shared app, then opens every non-empty dropped file path as a workbook.
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
-        self.app.raw_input_hook(ctx, raw);
-        self.app.before_input(ctx);
-        // Files dropped on the window open as workbooks.
-        for f in std::mem::take(&mut raw.dropped_files) {
-            if let Some(p) = f.path().to_str().map(str::to_string).filter(|p| !p.is_empty()) {
-                self.app.open_path(&p);
+        with_live(&mut self.live, &mut self.app, |app| {
+            app.raw_input_hook(ctx, raw);
+            app.before_input(ctx);
+            // Files dropped on the window open as workbooks.
+            for f in std::mem::take(&mut raw.dropped_files) {
+                if let Some(p) = f.path().to_str().map(str::to_string).filter(|p| !p.is_empty()) {
+                    app.open_path(&p);
+                }
             }
-        }
+        });
     }
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
         gridcraft_ui_egui::framework::before_ui(ui.ctx(), &*frame);
+        #[cfg(feature = "thinecraft-bundle")]
+        if let Some(live) = &mut self.live {
+            live.show_strip(ui);
+        }
         let windows = &mut self.windows;
-        self.app.with_agent_input(|app| windows.show(app, ui));
+        with_live(&mut self.live, &mut self.app, |app| app.with_agent_input(|app| windows.show(app, ui)));
     }
     fn on_exit(&mut self) {
+        // Leaves the room and releases DriveCraft's hold before anything else.
+        #[cfg(feature = "thinecraft-bundle")]
+        if let Some(live) = &mut self.live {
+            live.leave();
+        }
         print::finish_pending_jobs();
         save_prefs(&self.app);
         // A ready update installs once the process has exited. The macOS exit below skips
@@ -132,7 +166,8 @@ impl App {
         let Some(intake) = &self.intake else { return };
         for request in intake.take() {
             if let craft_platform::open::Intake::Open(paths) = request {
-                for p in paths.iter().filter_map(|p| p.to_str()) {
+                // A live window is handed only second opens of its own file: it comes forward.
+                for p in single_instance::handed_off_opens(self.live.is_some(), paths).iter().filter_map(|p| p.to_str()) {
                     self.app.open_path(p);
                 }
                 ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
@@ -451,6 +486,9 @@ struct DesktopArgs {
     sample: Option<String>,
     /// `--new-window` (the ThineCraft bundle build only): a window of its own, even for files.
     new_window: bool,
+    /// `--sharecraft <server>/<library>/<item>` (the ThineCraft bundle build only): the file after
+    /// `--` is that ShareCraft file, opened live (DriveCraft's launch form, D443).
+    sharecraft: Option<String>,
     files: Vec<String>,
 }
 
@@ -461,6 +499,7 @@ impl DesktopArgs {
     fn may_hand_off(&self) -> bool {
         !self.files.is_empty()
             && !self.new_window
+            && self.sharecraft.is_none()
             && self.control_port.is_none()
             && self.sample.is_none()
             && self.read_root.is_none()
@@ -503,6 +542,16 @@ fn desktop_args(args: &[String], control_port: Option<u16>, control_token: Optio
                 parsed.sample = Some(args.get(i).cloned().unwrap_or_else(|| "sales".into()));
             }
             "--new-window" if cfg!(feature = "thinecraft-bundle") => parsed.new_window = true,
+            "--sharecraft" if cfg!(feature = "thinecraft-bundle") => {
+                i += 1;
+                match args.get(i).filter(|v| !v.is_empty() && !v.starts_with("--")) {
+                    Some(address) => parsed.sharecraft = Some(address.clone()),
+                    None => {
+                        parsed.invalid.get_or_insert_with(|| "--sharecraft needs a ShareCraft address".to_string());
+                        i -= 1;
+                    }
+                }
+            }
             a if a.starts_with("-psn_") => {}
             a => parsed.files.push(a.to_string()),
         }
@@ -521,6 +570,25 @@ fn nightly_control_refused(nightly: bool, args: &[String]) -> bool {
             .any(|a| matches!(a.as_str(), "--control" | "--control-token" | "--automation-read-root" | "--automation-write-root"))
 }
 
+/// The file a `--sharecraft <address> -- <path>` launch opens live: one file and an address that
+/// parses. Anything else opens the files on their own, as before.
+#[cfg(feature = "thinecraft-bundle")]
+fn live_target(sharecraft: Option<&str>, files: &[String]) -> Option<(live::pipe::Address, String)> {
+    match (sharecraft, files) {
+        (None, _) => None,
+        (Some(text), [path]) => {
+            let address = live::pipe::Address::parse(text);
+            if address.is_none() {
+                log::warn!("live: --sharecraft names no ShareCraft address; the file opens on its own");
+            }
+            address.map(|address| (address, path.clone()))
+        }
+        (Some(_), _) => {
+            log::warn!("live: --sharecraft needs exactly one file; the files open on their own");
+            None
+        }
+    }
+}
 fn main() -> eframe::Result<()> {
     // A confined launcher run (`gridcraft_sandbox::launch_command`, which a Python cell starts from
     // this same executable) comes before everything else: it opens no window, writes no log, and
@@ -599,13 +667,22 @@ fn main() -> eframe::Result<()> {
         eprintln!("gridcraft: {problem}");
         std::process::exit(2);
     }
+    // A ShareCraft file opened live: `--sharecraft <address> -- <path>`, one file. Anything else
+    // opens the file on its own, as before.
+    #[cfg(feature = "thinecraft-bundle")]
+    let live_target = live_target(parsed.sharecraft.as_deref(), &files);
     // The ThineCraft bundle build: a launch that only names files hands them to the GridCraft already
     // running and exits; the first one listens for the rest. Before the control port is bound, so
     // the launch that hands over holds nothing.
     #[cfg(all(feature = "thinecraft-bundle", not(target_os = "macos")))]
     let instance = {
         let files = single_instance::absolute(&files);
-        match single_instance::claim(&files, parsed.may_hand_off(), launch_profile::current().root()) {
+        // A live file has a window of its own; a second open of it goes to that window.
+        let claim = match &live_target {
+            Some((address, _)) => single_instance::claim_live(&address.text(), &files, launch_profile::current().root()),
+            None => single_instance::claim(&files, parsed.may_hand_off(), launch_profile::current().root()),
+        };
+        match claim {
             single_instance::Claim::HandedOff => return Ok(()),
             single_instance::Claim::Primary(server) => Some(server),
             single_instance::Claim::Alone => None,
@@ -733,6 +810,8 @@ fn main() -> eframe::Result<()> {
     // The app waits here until a start gets as far as creating it; a start that fails before
     // (no graphics adapter, device or surface) leaves it here for the next attempt.
     let pending = std::cell::Cell::new(Some(app));
+    #[cfg(feature = "thinecraft-bundle")]
+    let live_pending = std::cell::Cell::new(live_target);
     let run = |options: eframe::NativeOptions| {
         eframe::run_native(
             gridcraft_ui_egui::channel::name(),
@@ -752,6 +831,19 @@ fn main() -> eframe::Result<()> {
                     app.agents = Some(agents_for(&cc.egui_ctx, true));
                 }
                 let windows = DocWindows::new(&mut app, window_builder.clone(), DocWindows::platform_quits_with_last_window());
+                #[cfg(feature = "thinecraft-bundle")]
+                let live = live_pending.take().and_then(|(address, path)| {
+                    let parts = live::Parts::real(config_dir().filter(|_| prefs_enabled()));
+                    match live::LiveHost::start(cc.egui_ctx.clone(), address, std::path::Path::new(&path), parts) {
+                        Ok(host) => Some(host),
+                        Err(e) => {
+                            log::warn!("live: the room could not be joined ({}); the file opens on its own", e.kind());
+                            None
+                        }
+                    }
+                });
+                #[cfg(not(feature = "thinecraft-bundle"))]
+                let live = ();
                 Ok(Box::new(App {
                     app,
                     windows,
@@ -763,6 +855,7 @@ fn main() -> eframe::Result<()> {
                     nightly_notice_shown,
                     #[cfg(all(feature = "thinecraft-bundle", not(target_os = "macos")))]
                     intake: instance.as_ref().map(|server| server.connect(&cc.egui_ctx)),
+                    live,
                 }))
             }),
         )
@@ -884,6 +977,24 @@ mod launch_separator_tests {
             assert_eq!(new_window.files, ["a.xlsx"]);
         } else {
             assert_eq!(new_window.files, ["--new-window", "a.xlsx"]);
+        }
+    }
+
+    #[test]
+    fn sharecraft_address_is_parsed_before_double_dash() {
+        let args = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let address = "https://share.example.com/lib-1/item-1";
+        let launch = desktop_args(&args(&["--sharecraft", address, "--", r"C:\Files\--sharecraft.xlsx"]), None, None);
+        if cfg!(feature = "thinecraft-bundle") {
+            assert_eq!(launch.sharecraft.as_deref(), Some(address));
+            assert_eq!(launch.files, [r"C:\Files\--sharecraft.xlsx"], "after -- the path is a file, whatever its name");
+            assert!(!launch.may_hand_off(), "a live file is not handed to an ordinary window");
+            let after = desktop_args(&args(&["--", "--sharecraft", address]), None, None);
+            assert_eq!((after.sharecraft, after.files), (None, vec!["--sharecraft".to_string(), address.to_string()]));
+            assert!(desktop_args(&args(&["--sharecraft", "--", "a.xlsx"]), None, None).invalid.is_some(), "the address is required");
+        } else {
+            assert_eq!(launch.sharecraft, None, "upstream builds are unchanged");
+            assert_eq!(launch.files, ["--sharecraft", address, r"C:\Files\--sharecraft.xlsx"]);
         }
     }
 
