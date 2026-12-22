@@ -12,7 +12,10 @@ fn main() {
         Some(sha) => sha,
         None => {
             watch_commit();
-            git(&["rev-parse", "HEAD"]).unwrap_or_else(|| "unknown".to_string())
+            git(&["rev-parse", "HEAD"]).unwrap_or_else(|| {
+                println!("cargo:warning=git could not name the source commit: the live engine id is \"unknown\"; set GRIDCRAFT_BUILD_SHA");
+                "unknown".to_string()
+            })
         }
     };
     // A server refuses any other name as an incompatible editor: fail here instead.
@@ -30,11 +33,13 @@ fn git(args: &[&str]) -> Option<String> {
     text.lines().next().map(str::trim).filter(|line| !line.is_empty()).map(str::to_string)
 }
 
-/// Runs this script again when the checked-out commit changes. Only files that exist are named:
-/// a missing one would make every build run it.
+/// Runs this script again when the checked-out commit changes. A branch whose ref is only in
+/// `packed-refs` has no ref file until its next commit, so `logs/HEAD`, appended on every commit,
+/// checkout and reset, is watched too. Only files that exist are named: a missing one would make
+/// every build run it.
 fn watch_commit() {
     let branch = git(&["symbolic-ref", "-q", "HEAD"]);
-    for name in ["HEAD", "packed-refs"].into_iter().chain(branch.as_deref()) {
+    for name in ["HEAD", "logs/HEAD", "packed-refs"].into_iter().chain(branch.as_deref()) {
         if let Some(path) = git(&["rev-parse", "--git-path", name])
             && std::path::Path::new(&path).exists()
         {
