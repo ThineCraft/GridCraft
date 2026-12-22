@@ -3136,6 +3136,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gridcraft-live-seat"
+version = "0.20.0"
+dependencies = [
+ "egui",
+ "gridcraft-engine",
+ "gridcraft-ui-egui",
+ "log",
+ "serde_json",
+]
+
+[[package]]
 name = "gridcraft-math"
 version = "0.20.0"
 dependencies = [
@@ -3254,6 +3265,7 @@ dependencies = [
  "eframe",
  "egui",
  "gridcraft-engine",
+ "gridcraft-live-seat",
  "gridcraft-ui-egui",
  "js-sys",
  "log",
