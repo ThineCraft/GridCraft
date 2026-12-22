@@ -6,8 +6,8 @@ use collab_live::client::{Event, LiveConfig, LocalError, Step};
 use collab_live::ids::LiveId;
 use gridcraft_core::{CellRef, RangeRef};
 use gridcraft_engine::coauthor::{
-    GRIDCRAFT_LIVE_FORMAT, GridCoauthor, GridLiveEditor, GridLiveError, LiveBase, LiveNotice, MAX_PRESENCE_BYTES, NotAppliedReason, Phase, Route,
-    ShownPresence, UNSHARED_REASON, explicit_params, is_local_command, is_shared_command, route,
+    ENGINE_ID, GRIDCRAFT_LIVE_FORMAT, GridCoauthor, GridLiveEditor, GridLiveError, LiveBase, LiveNotice, MAX_PRESENCE_BYTES, NotAppliedReason, Phase,
+    Route, ShownPresence, UNSHARED_REASON, explicit_params, is_local_command, is_shared_command, route,
 };
 use gridcraft_engine::fingerprint::{DocId, fingerprint};
 use gridcraft_engine::{Session, command_specs, io};
@@ -622,6 +622,20 @@ fn clicking_the_active_alignment_again_returns_to_general() {
     assert_eq!(third["on"], json!(true), "the cell is back to General, so the next click centres it");
 }
 
+/// The room admits only members running its engine, so every join names this build's.
+#[test]
+fn join_carries_engine_id() {
+    let mut client = coauthor(&["Data"]);
+    let first = client.tick(1);
+    let again = client.connected(2);
+    for frames in [first, again] {
+        let join = frames.iter().filter_map(|frame| serde_json::from_str::<Json>(frame).ok()).find(|frame| frame["type"] == "live_join");
+        let join = join.expect("a join is sent");
+        assert_eq!(join["engine"], json!(ENGINE_ID), "{join}");
+    }
+    assert!(protocol::live::valid_engine(ENGINE_ID), "{ENGINE_ID:?}");
+}
+
 /// Every notice reaches the page as JSON with its kind; none fails to serialise.
 #[test]
 fn every_notice_serialises() {
@@ -640,6 +654,7 @@ fn every_notice_serialises() {
         LiveNotice::CannotOpen,
         LiveNotice::Incompatible,
         LiveNotice::BuildRefused,
+        LiveNotice::EngineMismatch,
         LiveNotice::Removed,
     ];
     for notice in &notices {

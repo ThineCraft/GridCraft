@@ -48,6 +48,10 @@ pub const AGREEMENT_EVERY: u64 = 64;
 /// The format name negotiated with a live room.
 pub const GRIDCRAFT_LIVE_FORMAT: &str = "gridcraft/1";
 
+/// This engine build's name, given on every live join: a room admits only its own, so all its
+/// editors compute alike. Set by the build script.
+pub const ENGINE_ID: &str = env!("GRIDCRAFT_ENGINE_ID");
+
 /// Structural changes at or above this size wait for the server before they are shown.
 pub const LARGE_WORKBOOK_CELLS: usize = 100_000;
 
@@ -230,7 +234,7 @@ enum PendingHistory {
 impl GridCoauthor {
     pub fn new(config: LiveConfig, editor: GridLiveEditor) -> Self {
         let build = if cfg!(target_arch = "wasm32") { LiveBuild::Browser } else { LiveBuild::Desktop };
-        let mut client = LiveClient::new(config).with_live_capabilities(true, build);
+        let mut client = LiveClient::new(config).with_live_capabilities(true, build).with_engine(ENGINE_ID);
         let outbox = client.connected(0);
         Self {
             client,
@@ -692,6 +696,7 @@ impl GridCoauthor {
                 }
                 Event::CannotOpen { .. } => self.notices.push(LiveNotice::CannotOpen),
                 Event::Incompatible { .. } => self.notices.push(LiveNotice::Incompatible),
+                Event::EngineMismatch { .. } => self.notices.push(LiveNotice::EngineMismatch),
                 Event::Removed { .. } => self.notices.push(LiveNotice::Removed),
                 _ => {}
             }

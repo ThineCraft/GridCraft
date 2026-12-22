@@ -365,6 +365,8 @@ pub enum LiveNotice {
     Incompatible,
     /// The room refused this build. (Sent once the room relays it.)
     BuildRefused,
+    /// The room runs another engine build, so this editor cannot join it; the client is closed.
+    EngineMismatch,
     /// The person was removed from the session.
     Removed,
 }
@@ -393,6 +395,7 @@ impl fmt::Debug for LiveNotice {
             Self::CannotOpen => f.write_str("CannotOpen"),
             Self::Incompatible => f.write_str("Incompatible"),
             Self::BuildRefused => f.write_str("BuildRefused"),
+            Self::EngineMismatch => f.write_str("EngineMismatch"),
             Self::Removed => f.write_str("Removed"),
         }
     }

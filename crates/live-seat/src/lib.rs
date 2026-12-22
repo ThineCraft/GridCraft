@@ -1489,6 +1489,29 @@ mod tests {
         assert_eq!(notice, Some(json!({"kind":"read_only","read_only":true})), "{out:?}");
     }
 
+    /// The room runs another engine: the seat says so and ends; nothing asks to reconnect.
+    #[test]
+    fn engine_mismatch_stops_the_seat() {
+        let (mut seat, _) = opened(Arc::default(), 10);
+        let frame = json!({"type":"engine_mismatch","room_engine":"abc123"}).to_string();
+        let mut out = seat.handle(LivePageMsg::Frame(frame), 20);
+        let notices: Vec<Json> = out
+            .iter()
+            .filter_map(|message| match message {
+                LiveEditorMsg::Notice(notice) => Some(notice.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(notices, vec![json!({"kind":"engine_mismatch"})], "{out:?}");
+        assert!(out.iter().any(|message| matches!(message, LiveEditorMsg::State { phase: "closed", .. })), "{out:?}");
+
+        out.extend(seat.handle(LivePageMsg::Closed, 30));
+        out.extend(seat.handle(LivePageMsg::Open, 40));
+        out.extend(seat.handle(LivePageMsg::Tick, 100_000));
+        assert!(sends(&out).is_empty(), "no new join: {out:?}");
+        assert!(!out.iter().any(|message| matches!(message, LiveEditorMsg::Reset { .. })), "no reconnect request: {out:?}");
+    }
+
     #[test]
     fn a_tab_the_page_may_not_edit_is_refused() {
         let mut seat = LiveSeat::new(Arc::new(MemoryNotes::default()));

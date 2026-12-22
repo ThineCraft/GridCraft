@@ -101,7 +101,7 @@ Paths and conventions:
   every new way to create, open, close or replace a workbook, with a test in
   `crates/ui-egui/tests/it/files_locked.rs`.
 - Gates for co-authoring changes: fmt; clippy `--all-targets -D warnings` on the touched crates;
-  `cargo test -p gridcraft-engine --test it coauthor_`; engine `--lib`; `gridcraft-web` tests;
+  `cargo test -p gridcraft-engine --test it coauthor_`; engine `--lib`; `gridcraft-web` tests; `gridcraft-live-seat` tests;
   native and wasm32 `wasm_replay`.
 - If `xtask` adds `[[patch.unused]]` lines to `Cargo.lock`, revert them.
 - Never print `.env` contents or secrets. Pushing and merging need the owner's go-ahead.
