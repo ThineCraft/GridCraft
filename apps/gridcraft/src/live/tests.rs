@@ -61,7 +61,7 @@ fn captured() -> &'static Capture {
 
 /// The stand-in DriveCraft: a fresh pass each time it is asked, or one refusal.
 struct FakePipe {
-    refuse: Option<PassError>,
+    refuse: Arc<Mutex<Option<PassError>>>,
     can_edit: bool,
     asked: Arc<AtomicUsize>,
     released: Arc<AtomicBool>,
@@ -70,7 +70,7 @@ struct FakePipe {
 impl PassSource for FakePipe {
     fn room_pass(&mut self, _: &Address) -> Result<RoomPass, PassError> {
         let n = self.asked.fetch_add(1, Ordering::SeqCst) + 1;
-        match self.refuse {
+        match *self.refuse.lock().unwrap() {
             Some(error) => Err(error),
             None => Ok(pass(n, self.can_edit)),
         }
@@ -102,6 +102,8 @@ struct RoomState {
     dials: usize,
     client: Option<String>,
     seq: u64,
+    /// The status every upgrade is answered with, while set.
+    refuse_dial: Option<u16>,
 }
 
 type SharedRoom = Arc<Mutex<RoomState>>;
@@ -234,6 +236,7 @@ struct Harness {
     asked: Arc<AtomicUsize>,
     released: Arc<AtomicBool>,
     transfer: Arc<FakeTransfer>,
+    refuse: Arc<Mutex<Option<PassError>>>,
 }
 
 fn harness(refuse: Option<PassError>, join: Join) -> Harness {
@@ -270,10 +273,19 @@ fn harness_full(refuse: Option<PassError>, join: Join, transfer: FakeTransfer, s
     session.new_workbook();
     session.execute("cell.set", json!({"cell":"A1","input":"local"})).unwrap();
     let app = SheetApp::new(session, Services::default());
-    let room: SharedRoom =
-        Arc::new(Mutex::new(RoomState { join, incoming: VecDeque::new(), heard: Vec::new(), bearers: Vec::new(), dials: 0, client: None, seq: 0 }));
+    let room: SharedRoom = Arc::new(Mutex::new(RoomState {
+        join,
+        incoming: VecDeque::new(),
+        heard: Vec::new(),
+        bearers: Vec::new(),
+        dials: 0,
+        client: None,
+        seq: 0,
+        refuse_dial: None,
+    }));
     let (asked, released) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicBool::new(false)));
-    let pipe = FakePipe { refuse, can_edit: true, asked: Arc::clone(&asked), released: Arc::clone(&released) };
+    let refuse = Arc::new(Mutex::new(refuse));
+    let pipe = FakePipe { refuse: Arc::clone(&refuse), can_edit: true, asked: Arc::clone(&asked), released: Arc::clone(&released) };
     let dial_room = Arc::clone(&room);
     let transfer = Arc::new(transfer);
     let parts = Parts {
@@ -292,13 +304,16 @@ fn harness_full(refuse: Option<PassError>, join: Join, transfer: FakeTransfer, s
             room.dials += 1;
             room.bearers.push(pass.pass.bearer());
             room.incoming.clear();
+            if let Some(status) = room.refuse_dial {
+                return Err(DialError::Refused(status));
+            }
             Ok(Box::new(FakeConn { room: Arc::clone(&dial_room) }))
         }),
         transfer: Arc::clone(&transfer) as Arc<dyn Transfer>,
         notes: Arc::new(MemoryNotes::default()),
     };
     let host = LiveHost::start(egui::Context::default(), address(), Path::new("C:/Files/Budget.xlsx"), parts).unwrap();
-    Harness { host, app, room, asked, released, transfer }
+    Harness { host, app, room, asked, released, transfer, refuse }
 }
 
 impl Harness {
@@ -344,6 +359,20 @@ impl Harness {
     fn push(&self, frame: Option<String>) {
         self.room.lock().unwrap().incoming.push_back(frame);
     }
+
+    /// Presses Retry (skipping the waits) until done.
+    fn retry_until(&mut self, what: &str, done: impl Fn(&Self) -> bool) {
+        for _ in 0..1000 {
+            let _ = self.host.worker.commands.send(Command::Retry);
+            self.frame();
+            if done(self) {
+                return;
+            }
+            // Longer than the thread's wait for a command: it dials once none is waiting.
+            std::thread::sleep(Duration::from_millis(80));
+        }
+        panic!("timed out retrying for {what}; state {:?}", self.host.state());
+    }
 }
 
 fn live(h: &Harness) -> bool {
@@ -373,8 +402,8 @@ fn window_is_read_only_until_joined() {
 fn gives_up_joining_after_15_seconds_and_unlocks() {
     let mut h = harness(None, Join::Silent);
     h.host.join_limit = Duration::from_millis(300);
-    h.until("giving up", |h| h.host.state() == LiveState::NotLive);
-    assert_eq!(h.host.strip().text, strip::NOT_LIVE);
+    h.until("giving up", |h| h.host.state() == LiveState::NotLive(Why::Unreachable));
+    assert_eq!(h.host.strip().text, strip::UNREACHABLE);
     h.until("editable", |h| h.released.load(Ordering::SeqCst));
     assert!(!h.is_live());
     assert!(h.edit("mine").is_ok(), "the window is editable, not live");
@@ -400,7 +429,7 @@ fn not_live_releases_the_pipe_before_unlocking() {
 #[test]
 fn not_live_answer_shows_not_live_text() {
     let mut h = harness(Some(PassError::NotLive), Join::Answer);
-    h.until("not live", |h| h.host.state() == LiveState::NotLive && h.released.load(Ordering::SeqCst));
+    h.until("not live", |h| h.host.state() == LiveState::NotLive(Why::NotLive) && h.released.load(Ordering::SeqCst));
     assert_eq!(h.host.strip().text, strip::NOT_LIVE);
     h.until("editable", |h| h.host.mode() == Mode::Local);
     assert!(h.edit("mine").is_ok());
@@ -505,8 +534,8 @@ fn checkpoint_after_pass_expiry_asks_for_a_fresh_pass() {
 #[test]
 fn sync_off_turns_the_file_not_live_and_releases_the_pipe() {
     let mut h = harness_with(None, Join::Answer, FakeTransfer { sync_off: true, ..FakeTransfer::default() });
-    h.until("not live", |h| h.host.state() == LiveState::NotLive);
-    assert_eq!(h.host.strip().text, strip::NOT_LIVE);
+    h.until("not live", |h| h.host.state() == LiveState::NotLive(Why::SyncOff));
+    assert_eq!(h.host.strip().text, strip::SYNC_OFF);
     for _ in 0..1000 {
         let released = Arc::clone(&h.released);
         let (editable, held) = h.host.during(&mut h.app, |app| (!app.is_live() && !app.files_locked, !released.load(Ordering::SeqCst)));
@@ -526,8 +555,8 @@ fn drivecraft_that_never_answers_unlocks_after_the_join_limit() {
     h.host.join_limit = Duration::from_millis(400);
     h.until("the pipe given up", |h| h.released.load(Ordering::SeqCst));
     h.until("editable", |h| h.host.mode() == Mode::Local);
-    assert_eq!(h.host.state(), LiveState::NotLive);
-    assert_eq!(h.host.strip().text, strip::NOT_LIVE);
+    assert_eq!(h.host.state(), LiveState::NotLive(Why::Other));
+    assert_eq!(h.host.strip().text, strip::WENT_WRONG);
     assert!(h.edit("mine").is_ok(), "the file opens on its own");
     assert_eq!(h.room.lock().unwrap().dials, 0, "no room is joined without a pass");
 }
@@ -538,4 +567,67 @@ fn one_silent_close_after_join_retries() {
     h.until("live after the second socket", live);
     assert_eq!(h.room.lock().unwrap().dials, 2, "the close was retried, not taken as another version");
     assert!(!h.released.load(Ordering::SeqCst), "the hold is kept");
+}
+
+#[test]
+fn upgrade_5xx_keeps_retrying() {
+    let mut h = harness(None, Join::Answer);
+    h.until("live", live);
+    for status in [502, 503, 524] {
+        h.room.lock().unwrap().refuse_dial = Some(status);
+        if live(&h) {
+            h.push(None);
+            h.until("retrying", |h| h.host.state() == LiveState::Retrying);
+        }
+        let before = h.room.lock().unwrap().dials;
+        h.retry_until("more than five tries", |h| h.room.lock().unwrap().dials >= before + 8);
+        assert_eq!(h.host.state(), LiveState::Retrying, "{status} never ends the session");
+        assert!(!h.released.load(Ordering::SeqCst), "the hold is kept");
+    }
+    h.room.lock().unwrap().refuse_dial = None;
+    h.retry_until("live again", live);
+    // A 4xx is a refusal: five in a row stop it.
+    h.room.lock().unwrap().refuse_dial = Some(403);
+    h.push(None);
+    h.retry_until("stopped", |h| matches!(h.host.state(), LiveState::NotLive(_)) && h.released.load(Ordering::SeqCst));
+    assert_eq!(h.host.strip().text, strip::KEPT_FAILING);
+}
+
+#[test]
+fn offline_renewal_keeps_retrying() {
+    let mut h = harness(None, Join::Answer);
+    h.until("live", live);
+    *h.refuse.lock().unwrap() = Some(PassError::Offline);
+    h.push(None);
+    h.until("retrying", |h| h.host.state() == LiveState::Retrying);
+    h.retry_until("more than five renewals", |h| h.asked.load(Ordering::SeqCst) >= 9);
+    assert_eq!(h.host.state(), LiveState::Retrying);
+    assert!(!h.released.load(Ordering::SeqCst), "the pipe is held while trying again");
+    assert_eq!(h.room.lock().unwrap().dials, 1, "no socket without a pass");
+    *h.refuse.lock().unwrap() = None;
+    h.retry_until("live again", live);
+}
+
+#[test]
+fn each_end_reason_has_its_own_strip_text() {
+    use super::pipe::PipeError;
+    use super::socket::End;
+    let text = |end| LiveState::ended(end).text();
+    assert_eq!(text(End::NoPass(PassError::NotLive)), "Not live: this file is edited one person at a time.");
+    assert_eq!(text(End::NoPass(PassError::NotSignedIn)), "Not live: DriveCraft is not signed in to ShareCraft.");
+    assert_eq!(text(End::NoPass(PassError::Offline)), "Not live: ShareCraft could not be reached.");
+    assert_eq!(text(End::SyncOff), "Not live: desktop sync is off for this site.");
+    assert_eq!(text(End::NoPass(PassError::UnknownFile)), "Not live: DriveCraft does not sync this file.");
+    assert_eq!(text(End::Repeated), "Not live: the connection to ShareCraft kept failing.");
+    assert_eq!(text(End::WrongVersion), strip::WRONG_VERSION);
+    for other in [
+        End::NoPass(PassError::Other),
+        End::NoPass(PassError::Pipe),
+        End::NoPass(PassError::WrongOrigin),
+        End::NoPipe(PipeError::NotRunning),
+        End::CannotOpen,
+        End::Removed,
+    ] {
+        assert_eq!(text(other), "Not live: something went wrong.", "{other:?}");
+    }
 }

@@ -36,8 +36,8 @@ use gridcraft_ui_egui::live::{LiveLink, OtherPlace, READ_ONLY_REASON, SAVED_BY_R
 use serde_json::Value as Json;
 
 use pipe::Address;
-use socket::{Command, End, Event};
-pub use strip::{LiveState, StripView};
+use socket::{Command, Event};
+pub use strip::{LiveState, StripView, Why};
 use transfer::{CheckpointJob, HashJob};
 
 /// The longest the window waits to join before it becomes editable, not live.
@@ -228,7 +228,7 @@ impl LiveHost {
         match self.state {
             LiveState::Joining => Mode::ReadOnly,
             LiveState::Live { .. } | LiveState::Retrying => Mode::Shared,
-            LiveState::NotLive | LiveState::WrongVersion => {
+            LiveState::NotLive(_) | LiveState::WrongVersion => {
                 // The pipe closes before the window becomes editable.
                 if self.released { Mode::Local } else { Mode::ReadOnly }
             }
@@ -348,7 +348,7 @@ impl LiveHost {
                 }
                 Event::Ended(end) => {
                     log::info!("live: not live any more ({end:?})");
-                    self.not_live(if end == End::WrongVersion { LiveState::WrongVersion } else { LiveState::NotLive }, false);
+                    self.not_live(LiveState::ended(end), false);
                 }
                 Event::Released => self.released = true,
                 Event::Tick => self.hear(LivePageMsg::Tick),
@@ -356,7 +356,7 @@ impl LiveHost {
         }
         if self.state == LiveState::Joining && self.started.elapsed() >= self.join_limit {
             log::info!("live: the room was not joined in time; the file opens on its own");
-            self.not_live(LiveState::NotLive, true);
+            self.not_live(LiveState::NotLive(Why::Unreachable), true);
         }
     }
 
