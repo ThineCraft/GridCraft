@@ -2,6 +2,9 @@
 //! scan-converted with 4 vertical sub-samples and exact horizontal coverage (anti-aliased).
 //! Text is not drawn (tests check geometry, the UI draws real glyphs).
 
+// Drawing only, never reaches cell values: the platform maths library is fine here.
+#![allow(clippy::disallowed_methods)]
+
 use crate::{Prim, Rgba};
 
 /// Largest image we allocate (pixels).

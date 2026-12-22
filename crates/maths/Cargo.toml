@@ -1,0 +1,12 @@
+[package]
+name = "gridcraft-maths"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "GridCraft's one maths library, so desktop and browser builds compute the same bits"
+
+[lints]
+workspace = true
+
+[dependencies]
+libm = "0.2.16"

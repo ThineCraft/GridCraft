@@ -1,3 +1,6 @@
+// Drawing only, never reaches cell values: the platform maths library is fine here.
+#![allow(clippy::disallowed_methods)]
+
 use super::active_row::paint_active_row;
 use super::cell_paint::{
     Look, MergedArea, cell_job, cell_text_y, center_across_end, col32, display_text, galley_baseline_bounds, look, merged_edges, paint_border,

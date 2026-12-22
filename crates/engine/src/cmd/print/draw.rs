@@ -1,3 +1,6 @@
+// Drawing only, never reaches cell values: the platform maths library is fine here.
+#![allow(clippy::disallowed_methods)]
+
 use super::layout::{DENSE_BLOCK, SheetLayout};
 use super::objects::{PicCache, draw_cell_picture};
 use super::text::{TextPlacement, draw_text};

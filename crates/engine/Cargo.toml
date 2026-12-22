@@ -9,6 +9,7 @@ description = "GridCraft engine: sessions, commands, history, clipboard, fill, s
 workspace = true
 
 [dependencies]
+gridcraft-maths = { workspace = true }
 collab-core = { workspace = true }
 collab-live = { workspace = true }
 gridcraft-core = { workspace = true }

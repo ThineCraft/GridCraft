@@ -9,4 +9,5 @@ description = "GridCraft number formats: Excel format codes, General display, TE
 workspace = true
 
 [dependencies]
+gridcraft-maths = { workspace = true }
 gridcraft-core = { workspace = true }

@@ -276,11 +276,11 @@ im1!(imsqrt, |z: Cx| {
                 std::f64::consts::FRAC_PI_2.copysign(im)
             }
         }
-        x if x > 0.0 => (im / x).atan(),
-        x => (im / x).atan() + if im < 0.0 { -std::f64::consts::PI } else { std::f64::consts::PI },
+        x if x > 0.0 => gridcraft_maths::atan(im / x),
+        x => gridcraft_maths::atan(im / x) + if im < 0.0 { -std::f64::consts::PI } else { std::f64::consts::PI },
     };
     let (half, root) = (theta / 2.0, z.abs().sqrt());
-    Ok(Cx::new(root * (half.cos() + HALF_PI_EXCESS * half.abs().sin()), root * half.sin()))
+    Ok(Cx::new(root * (gridcraft_maths::cos(half) + HALF_PI_EXCESS * gridcraft_maths::sin(half.abs())), root * gridcraft_maths::sin(half)))
 });
 im1!(imsin, |z: Cx| Ok(z.sin()));
 im1!(imcos, |z: Cx| Ok(z.cos()));
@@ -479,7 +479,7 @@ mod tests {
         is_err(ev("BITAND", vec![n(-1.0), n(5.0)]), CellError::Num);
         is_err(ev("BITAND", vec![n(1.5), n(5.0)]), CellError::Num);
         is_err(ev("BITLSHIFT", vec![n(1.0), n(54.0)]), CellError::Num);
-        is_err(ev("BITLSHIFT", vec![n(2f64.powi(47)), n(1.0)]), CellError::Num);
+        is_err(ev("BITLSHIFT", vec![n(gridcraft_maths::powi(2f64, 47)), n(1.0)]), CellError::Num);
         for f in ["BITLSHIFT", "BITRSHIFT"] {
             for shift in [-100.0, -54.0, -53.0, 53.0, 54.0, 100.0] {
                 close(ev(f, vec![n(0.0), n(shift)]), 0.0);

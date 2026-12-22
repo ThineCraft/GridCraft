@@ -240,7 +240,10 @@ fn qr_solve(mut cols: Vec<Vec<f64>>, mut y: Vec<f64>, xm: &[f64], constant: &[bo
     let w: Vec<f64> = kept.iter().map(|&j| xm.get(j).copied().unwrap_or(0.0) / scale.get(j).copied().unwrap_or(1.0)).collect();
     let quad = (0..r)
         .map(|t| {
-            (0..=t).map(|i| rinv.get(i).and_then(|row| row.get(t)).copied().unwrap_or(0.0) * w.get(i).copied().unwrap_or(0.0)).sum::<f64>().powi(2)
+            gridcraft_maths::powi(
+                (0..=t).map(|i| rinv.get(i).and_then(|row| row.get(t)).copied().unwrap_or(0.0) * w.get(i).copied().unwrap_or(0.0)).sum::<f64>(),
+                2,
+            )
         })
         .sum::<f64>();
     QrFit { coef, dropped, ssresid, diag, quad }
@@ -314,12 +317,12 @@ pub(super) fn linest_impl(a: &[Arg], log: bool) -> R<Value> {
         if xy.y.iter().any(|&v| v <= 0.0) {
             return Err(CellError::Num);
         }
-        xy.y.iter_mut().for_each(|v| *v = v.ln());
+        xy.y.iter_mut().for_each(|v| *v = gridcraft_maths::ln(*v));
     }
     let constant = const_arg(a, 2)?;
     let stats = if has(a, 3) { boolean(a, 3)? } else { false };
     let fit = regress(&xy.y, &xy.x, xy.k, constant)?;
-    let tr = |v: f64| if log { v.exp() } else { v };
+    let tr = |v: f64| if log { gridcraft_maths::exp(v) } else { v };
     let cols = xy.k + 1;
     let mut data: Vec<Value> = Vec::new();
     for c in fit.coef.iter().rev() {
@@ -355,13 +358,13 @@ pub(super) fn trend_impl(a: &[Arg], log: bool) -> R<Value> {
         if xy.y.iter().any(|&v| v <= 0.0) {
             return Err(CellError::Num);
         }
-        xy.y.iter_mut().for_each(|v| *v = v.ln());
+        xy.y.iter_mut().for_each(|v| *v = gridcraft_maths::ln(*v));
     }
     let constant = const_arg(a, 3)?;
     let fit = regress(&xy.y, &xy.x, xy.k, constant)?;
     let predict = |row: &[f64]| -> Value {
         let v = fit.b + fit.coef.iter().zip(row).map(|(c, x)| c * x).sum::<f64>();
-        Value::number(if log { v.exp() } else { v })
+        Value::number(if log { gridcraft_maths::exp(v) } else { v })
     };
     match opt_value(a, 2) {
         None => {

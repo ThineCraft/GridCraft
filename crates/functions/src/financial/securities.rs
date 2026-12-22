@@ -255,10 +255,10 @@ fn bond_price(b: &Bond, rate: f64, yld: f64, red: f64) -> f64 {
     }
     let base = 1.0 + yld / f;
     let frac = b.dsc / b.e;
-    let mut sum = red / base.powf(b.n - 1.0 + frac);
+    let mut sum = red / gridcraft_maths::powf(base, b.n - 1.0 + frac);
     let mut k = 1.0;
     while k <= b.n {
-        sum += coupon / base.powf(k - 1.0 + frac);
+        sum += coupon / gridcraft_maths::powf(base, k - 1.0 + frac);
         k += 1.0;
     }
     sum - accrued
@@ -356,7 +356,7 @@ fn duration_calc(a: &[Arg], sys: DateSystem) -> R<(f64, f64, f64)> {
     while k <= b.n {
         let t = k - 1.0 + frac;
         let cf = if k == b.n { c + 100.0 } else { c };
-        let pv = cf / y.powf(t);
+        let pv = cf / gridcraft_maths::powf(y, t);
         wsum += t * pv;
         psum += pv;
         k += 1.0;
@@ -462,10 +462,10 @@ fn odd_first_price(t: &OddFirst, rate: f64, yld: f64, red: f64) -> f64 {
     let coupon = 100.0 * rate / t.freq;
     let base = 1.0 + yld / t.freq;
     let lead = t.nq + t.frac;
-    let mut p = red / base.powf(t.n + lead) + coupon * t.dc / base.powf(lead);
+    let mut p = red / gridcraft_maths::powf(base, t.n + lead) + coupon * t.dc / gridcraft_maths::powf(base, lead);
     let mut k = 1.0;
     while k <= t.n {
-        p += coupon / base.powf(k + lead);
+        p += coupon / gridcraft_maths::powf(base, k + lead);
         k += 1.0;
     }
     p - coupon * t.acc

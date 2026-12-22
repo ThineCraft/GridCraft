@@ -164,7 +164,7 @@ fn dump_general() -> Vec<(String, String)> {
     for i in 0..240 {
         x = (x * 997.0 + 0.123_456_789).fract() + 1e-3;
         let e = (i % 41) - 20;
-        let m = x * 10f64.powi(e);
+        let m = x * gridcraft_maths::powi(10f64, e);
         vals.push(if i % 3 == 0 { -m } else { m });
         vals.push((m * 1000.0).round() / 1000.0);
     }

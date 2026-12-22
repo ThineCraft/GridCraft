@@ -1,3 +1,6 @@
+// Drawing only, never reaches cell values: the platform maths library is fine here.
+#![allow(clippy::disallowed_methods)]
+
 use super::Trace;
 use super::cursor::update_cursor;
 use super::editor::{in_cell_editor, list_picker, list_search, validation_arrow};

@@ -1,3 +1,6 @@
+// Drawing only, never reaches cell values: the platform maths library is fine here.
+#![allow(clippy::disallowed_methods)]
+
 use super::draw::{Block, Look, rgb_of};
 use super::{
     Baseline, CellRef, Color, Font, HAlign, MAX_COLS, Page, Point, RangeRef, ReadingOrder, Sheet, Style, StyleTable, TextDirection, Underline,

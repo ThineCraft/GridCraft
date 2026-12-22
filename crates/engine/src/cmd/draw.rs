@@ -1,5 +1,8 @@
 //! Draw tab: pen and eraser tools, ink strokes, Ink to Shape.
 
+// Drawing only, never reaches cell values: ink points and shapes (squares and square roots, which agree everywhere).
+#![allow(clippy::disallowed_methods)]
+
 use gridcraft_core::CellRef;
 use gridcraft_model::{Anchor, Color, Shape, ShapeKind};
 use serde_json::{Value as Json, json};

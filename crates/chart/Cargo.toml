@@ -9,6 +9,7 @@ description = "GridCraft charts: data resolution, layout into toolkit-free primi
 workspace = true
 
 [dependencies]
+gridcraft-maths = { workspace = true }
 gridcraft-core = { workspace = true }
 gridcraft-formula = { workspace = true }
 gridcraft-model = { workspace = true }

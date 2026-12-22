@@ -2,6 +2,9 @@
 //! handles, the rotation handle above a shape, which one a press grabs, and the rect a handle
 //! drag gives. A turned frame is the rect turned about its centre, `deg` clockwise.
 
+// Drawing only, never reaches cell values: handle geometry; a dragged angle is sent once, as a command parameter.
+#![allow(clippy::disallowed_methods)]
+
 use egui::{CursorIcon, Painter, Pos2, Rect, Stroke, StrokeKind, pos2, vec2};
 
 /// Handle radius and the radius a press grabs a handle within (screen points).

@@ -130,6 +130,8 @@ pub fn wheel_zoom_step(zoom: u16, zoom_in: bool) -> u16 {
 
 /// One frame of the zoom gliding from `from` to `to` percent: the share `t` (0–1) of the way,
 /// measured as a ratio so zooming in and out feel alike, and at least one percent, so it arrives.
+// Drawing only, never reaches cell values: the zoom of the view.
+#[allow(clippy::disallowed_methods)]
 pub fn zoom_glide_step(from: u16, to: u16, t: f32) -> u16 {
     let (f, g) = (f32::from(from.max(1)), f32::from(to.max(1)));
     let next = (f * (g / f).powf(t.clamp(0.0, 1.0))).round();

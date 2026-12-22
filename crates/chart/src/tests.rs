@@ -1052,7 +1052,7 @@ fn edge_cases_never_panic() {
 #[test]
 fn thousands_of_points_are_decimated() {
     let n = 50_000;
-    let vals: Vec<f64> = (0..n).map(|i| ((i as f64) * 0.01).sin() * 100.0 + i as f64 * 0.001).collect();
+    let vals: Vec<f64> = (0..n).map(|i| gridcraft_maths::sin((i as f64) * 0.01) * 100.0 + i as f64 * 0.001).collect();
     let mut c = chart(ChartKind::Line);
     c.data_labels = true;
     let d = ChartData {
@@ -1143,7 +1143,7 @@ fn fuzz_random_data_and_sizes() {
         let kind = ALL_KINDS[(r.next() % ALL_KINDS.len() as u64) as usize];
         let nser = (r.next() % 6) as usize;
         let npts = (r.next() % 40) as usize;
-        let mag = 10f64.powi((r.next() % 30) as i32 - 10);
+        let mag = gridcraft_maths::powi(10f64, (r.next() % 30) as i32 - 10);
         let val = |r: &mut Rng| -> Option<f64> {
             match r.next() % 12 {
                 0 => None,
@@ -1267,7 +1267,7 @@ fn set_intercept_fits_through_it() {
     let pts = [(1.0, 2.0), (2.0, 5.0), (3.0, 6.0)];
     let f = crate::trend::fit_trendline(&Trendline { intercept: Some(0.0), ..Trendline::default() }, &pts).unwrap();
     assert!(close(f.coef[0], 0.0) && close(f.coef[1], 15.0 / 7.0), "{:?}", f.coef);
-    let ss_res: f64 = pts.iter().map(|(x, y)| (y - 15.0 / 7.0 * x).powi(2)).sum();
+    let ss_res: f64 = pts.iter().map(|(x, y)| gridcraft_maths::powi(y - 15.0 / 7.0 * x, 2)).sum();
     assert!(close(f.r2.unwrap(), 1.0 - ss_res / 65.0));
     let q = crate::trend::fit_trendline(
         &Trendline { kind: TrendlineKind::Polynomial(2), intercept: Some(2.0), ..Trendline::default() },
@@ -1280,19 +1280,19 @@ fn set_intercept_fits_through_it() {
 #[test]
 fn transformed_trendlines_recover_their_curves() {
     let xs: [f64; 6] = [0.5, 1.0, 2.0, 3.0, 4.5, 6.0];
-    let e = fit(TrendlineKind::Exponential, &xs.map(|x| (x, 3.0 * (0.5 * x).exp())));
-    assert!(close(e.coef[0].exp(), 3.0) && close(e.coef[1], 0.5));
+    let e = fit(TrendlineKind::Exponential, &xs.map(|x| (x, 3.0 * gridcraft_maths::exp(0.5 * x))));
+    assert!(close(gridcraft_maths::exp(e.coef[0]), 3.0) && close(e.coef[1], 0.5));
     assert_eq!(e.equation(), "y = 3e^(0.5x)");
-    let l = fit(TrendlineKind::Logarithmic, &xs.map(|x| (x, 2.0 * x.ln() + 1.0)));
+    let l = fit(TrendlineKind::Logarithmic, &xs.map(|x| (x, 2.0 * gridcraft_maths::ln(x) + 1.0)));
     assert!(close(l.coef[1], 2.0) && close(l.coef[0], 1.0));
     assert_eq!(l.equation(), "y = 2ln(x) + 1");
-    let p = fit(TrendlineKind::Power, &xs.map(|x| (x, 4.0 * x.powf(1.5))));
-    assert!(close(p.coef[0].exp(), 4.0) && close(p.coef[1], 1.5));
+    let p = fit(TrendlineKind::Power, &xs.map(|x| (x, 4.0 * gridcraft_maths::powf(x, 1.5))));
+    assert!(close(gridcraft_maths::exp(p.coef[0]), 4.0) && close(p.coef[1], 1.5));
     assert_eq!(p.equation(), "y = 4x^1.5");
     assert!(close(p.r2.unwrap(), 1.0));
     assert_eq!(p.eval(-1.0), None, "power is undefined left of zero");
     // Points the transform can't take are skipped, as Excel documents.
-    let skip = fit(TrendlineKind::Exponential, &[(1.0, 2.0f64.exp()), (2.0, 0.0), (3.0, -4.0), (4.0, 8.0f64.exp())]);
+    let skip = fit(TrendlineKind::Exponential, &[(1.0, gridcraft_maths::exp(2.0f64)), (2.0, 0.0), (3.0, -4.0), (4.0, gridcraft_maths::exp(8.0f64))]);
     assert!(close(skip.coef[1], 2.0) && close(skip.coef[0], 0.0), "{:?}", skip.coef);
     assert!(
         crate::trend::fit_trendline(&Trendline { kind: TrendlineKind::Power, ..Trendline::default() }, &[(-1.0, 1.0), (0.0, 2.0), (3.0, 3.0)])
@@ -1308,7 +1308,7 @@ fn polynomial_trendlines_are_stable() {
     // Year-valued x would make the raw normal equations hopelessly ill-conditioned.
     let curve = |x: f64| {
         let t = x - 2000.0;
-        0.001 * t.powi(6) - 0.02 * t.powi(5) + 0.1 * t.powi(3) - t + 7.0
+        0.001 * gridcraft_maths::powi(t, 6) - 0.02 * gridcraft_maths::powi(t, 5) + 0.1 * gridcraft_maths::powi(t, 3) - t + 7.0
     };
     let years: Vec<(f64, f64)> = (2001..=2012).map(|x| (f64::from(x), curve(f64::from(x)))).collect();
     let six = fit(TrendlineKind::Polynomial(6), &years);

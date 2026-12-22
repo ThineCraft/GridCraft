@@ -388,10 +388,10 @@ fn scaled(sec: &Section, mut x: f64) -> f64 {
     // Observed: `%` in a scientific section is only a literal (`#%e+#` shows 123456.789 as
     // `1%e+5`).
     if sec.percent > 0 && !sec.exp {
-        x *= 100f64.powi(sec.percent.min(20));
+        x *= gridcraft_maths::powi(100f64, sec.percent.min(20));
     }
     if sec.scale > 0 {
-        x /= 1000f64.powi(sec.scale.min(110));
+        x /= gridcraft_maths::powi(1000f64, sec.scale.min(110));
     }
     x
 }
@@ -439,7 +439,7 @@ pub(crate) fn shown_value(sec: &Section, v: f64) -> Option<f64> {
         let lay = fraction_layout(&sec.toks)?;
         let (whole, num, den) = fraction_parts(&lay, x);
         let den = den.max(1) as f64;
-        (whole * den + num) / den * 10f64.powi(shift)
+        (whole * den + num) / den * gridcraft_maths::powi(10f64, shift)
     } else {
         let NumberLayout { exp, frac_idx, .. } = number_layout(&sec.toks);
         let (e, int_s, frac_s) = match exp {

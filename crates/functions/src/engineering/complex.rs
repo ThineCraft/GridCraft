@@ -30,40 +30,40 @@ impl Cx {
         Ok(Cx::new((self.re * o.re + self.im * o.im) / d, (self.im * o.re - self.re * o.im) / d))
     }
     pub(super) fn abs(self) -> f64 {
-        self.re.hypot(self.im)
+        gridcraft_maths::hypot(self.re, self.im)
     }
     fn arg(self) -> f64 {
-        self.im.atan2(self.re)
+        gridcraft_maths::atan2(self.im, self.re)
     }
     pub(super) fn exp(self) -> Cx {
-        let e = self.re.exp();
-        Cx::new(e * self.im.cos(), e * self.im.sin())
+        let e = gridcraft_maths::exp(self.re);
+        Cx::new(e * gridcraft_maths::cos(self.im), e * gridcraft_maths::sin(self.im))
     }
     pub(super) fn ln(self) -> R<Cx> {
         if self.re == 0.0 && self.im == 0.0 {
             return Err(CellError::Num);
         }
-        Ok(Cx::new(self.abs().ln(), self.arg()))
+        Ok(Cx::new(gridcraft_maths::ln(self.abs()), self.arg()))
     }
     pub(super) fn sin(self) -> Cx {
-        Cx::new(self.re.sin() * self.im.cosh(), self.re.cos() * self.im.sinh())
+        Cx::new(gridcraft_maths::sin(self.re) * gridcraft_maths::cosh(self.im), gridcraft_maths::cos(self.re) * gridcraft_maths::sinh(self.im))
     }
     pub(super) fn cos(self) -> Cx {
-        Cx::new(self.re.cos() * self.im.cosh(), -self.re.sin() * self.im.sinh())
+        Cx::new(gridcraft_maths::cos(self.re) * gridcraft_maths::cosh(self.im), -gridcraft_maths::sin(self.re) * gridcraft_maths::sinh(self.im))
     }
     pub(super) fn sinh(self) -> Cx {
-        Cx::new(self.re.sinh() * self.im.cos(), self.re.cosh() * self.im.sin())
+        Cx::new(gridcraft_maths::sinh(self.re) * gridcraft_maths::cos(self.im), gridcraft_maths::cosh(self.re) * gridcraft_maths::sin(self.im))
     }
     pub(super) fn cosh(self) -> Cx {
-        Cx::new(self.re.cosh() * self.im.cos(), self.re.sinh() * self.im.sin())
+        Cx::new(gridcraft_maths::cosh(self.re) * gridcraft_maths::cos(self.im), gridcraft_maths::sinh(self.re) * gridcraft_maths::sin(self.im))
     }
     fn powf(self, n: f64) -> R<Cx> {
         if self.re == 0.0 && self.im == 0.0 {
             return if n > 0.0 { Ok(Cx::new(0.0, 0.0)) } else { Err(CellError::Num) };
         }
-        let r = self.abs().powf(n);
+        let r = gridcraft_maths::powf(self.abs(), n);
         let t = self.arg() * n;
-        Ok(Cx::new(r * t.cos(), r * t.sin()))
+        Ok(Cx::new(r * gridcraft_maths::cos(t), r * gridcraft_maths::sin(t)))
     }
 }
 

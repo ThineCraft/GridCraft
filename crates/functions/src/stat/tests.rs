@@ -453,8 +453,8 @@ fn linest_ill_conditioned_polynomial_is_exact() {
     // y = 1 + x + x² + x³ + x⁴ + x⁵ on x = 1..12: every coefficient is exactly 1. The normal
     // equations were off by up to 2.6e-6.
     let xs: Vec<f64> = (1..=12).map(f64::from).collect();
-    let ys: Vec<f64> = xs.iter().map(|x| (0..=5).map(|j| x.powi(j)).sum()).collect();
-    let cols: Vec<Vec<f64>> = (1..=5).map(|j| xs.iter().map(|x| x.powi(j)).collect()).collect();
+    let ys: Vec<f64> = xs.iter().map(|x| (0..=5).map(|j| gridcraft_maths::powi(*x, j)).sum()).collect();
+    let cols: Vec<Vec<f64>> = (1..=5).map(|j| xs.iter().map(|x| gridcraft_maths::powi(*x, j)).collect()).collect();
     let r = linest_rows(&ys, &cols, true);
     for (i, v) in r[0].iter().enumerate() {
         rel_close(*v, 1.0, 1e-9, &format!("coefficient {i}"));
@@ -515,8 +515,8 @@ fn linest_noisy_fits_match_exact_rational_least_squares() {
     // Cubic and quintic with noise on x = 1..12; order x^k .. x, intercept.
     let xs: Vec<f64> = (1..=12).map(f64::from).collect();
     let noise = [3.0, -2.0, 4.0, -1.0, 2.0, -3.0, 1.0, -4.0, 2.0, 3.0, -2.0, 1.0];
-    let cub: Vec<f64> = xs.iter().zip(noise).map(|(x, e)| 1.0 + x + x * x + x.powi(3) + e).collect();
-    let r = linest_rows(&cub, &(1..=3).map(|j| xs.iter().map(|x| x.powi(j)).collect()).collect::<Vec<Vec<f64>>>(), true);
+    let cub: Vec<f64> = xs.iter().zip(noise).map(|(x, e)| 1.0 + x + x * x + gridcraft_maths::powi(*x, 3) + e).collect();
+    let r = linest_rows(&cub, &(1..=3).map(|j| xs.iter().map(|x| gridcraft_maths::powi(*x, j)).collect()).collect::<Vec<Vec<f64>>>(), true);
     let coef = [0.9955969955969955, 1.1452991452991452, -0.33514633514633513, 4.373737373737374];
     let se = [0.02755463331301788, 0.5434124199147191, 3.102549978874372, 4.851885058051787];
     for i in 0..4 {
@@ -525,8 +525,8 @@ fn linest_noisy_fits_match_exact_rational_least_squares() {
     }
     rel_close(r[2][0], 0.9999837292113533, 1e-12, "cubic r2");
     rel_close(r[4][1], 70.35586635586635, 1e-9, "cubic ssresid");
-    let quint: Vec<f64> = xs.iter().zip(noise).map(|(x, e)| (0..=5).map(|j| x.powi(j)).sum::<f64>() + 50.0 * e).collect();
-    let r = linest_rows(&quint, &(1..=5).map(|j| xs.iter().map(|x| x.powi(j)).collect()).collect::<Vec<Vec<f64>>>(), true);
+    let quint: Vec<f64> = xs.iter().zip(noise).map(|(x, e)| (0..=5).map(|j| gridcraft_maths::powi(*x, j)).sum::<f64>() + 50.0 * e).collect();
+    let r = linest_rows(&quint, &(1..=5).map(|j| xs.iter().map(|x| gridcraft_maths::powi(*x, j)).collect()).collect::<Vec<Vec<f64>>>(), true);
     let coef = [0.9330693815987934, 3.022273070067188, -20.97398190045249, 108.20489681886741, -250.24940010969422, 271.45454545454544];
     let se = [0.20046539191103213, 6.538253746916523, 78.39635356777087, 421.2608646012634, 976.3504976093745, 736.5866411764556];
     for i in 0..6 {
@@ -600,16 +600,16 @@ fn linest_drops_collinear_columns() {
 fn logest_is_linest_of_ln_y() {
     // y = 5·2^x: m = 2, b = 5.
     let x = [0.0, 1.0, 2.0, 3.0, 4.0];
-    let y: Vec<f64> = x.iter().map(|v| 5.0 * 2f64.powf(*v)).collect();
+    let y: Vec<f64> = x.iter().map(|v| 5.0 * gridcraft_maths::powf(2f64, *v)).collect();
     let l = rows_of(&ev("LOGEST", vec![c(&y), c(&x)]));
     close_tol(l[0][0].clone(), 2.0, 1e-12);
     close_tol(l[0][1].clone(), 5.0, 1e-12);
     // The statistics are those of the fit on ln y, untransformed.
-    let ln: Vec<f64> = y.iter().map(|v| v.ln()).collect();
+    let ln: Vec<f64> = y.iter().map(|v| gridcraft_maths::ln(*v)).collect();
     let ls = rows_of(&ev("LOGEST", vec![c(&y), c(&x), b(true), b(true)]));
     let ns = rows_of(&ev("LINEST", vec![c(&ln), c(&x), b(true), b(true)]));
     assert_eq!(ls[1..], ns[1..]);
-    close_tol(ls[0][0].clone(), ns[0][0].as_f64().unwrap().exp(), 1e-14);
+    close_tol(ls[0][0].clone(), gridcraft_maths::exp(ns[0][0].as_f64().unwrap()), 1e-14);
 }
 
 // #2177: one predictor row of 16,384 columns built three 16,384² matrices (6 GB) and an O(k³)
@@ -894,8 +894,8 @@ fn gamma_density_at_zero_shape_one_is_num() {
     is_err(ev("GAMMA.DIST", vec![n(0.0), n(0.5), n(1.0), b(false)]), CellError::Num);
     close_tol(ev("GAMMA.DIST", vec![n(0.0), n(2.0), n(1.0), b(false)]), 0.0, 0.0);
     close_tol(ev("GAMMA.DIST", vec![n(0.0), n(1.0), n(2.0), b(true)]), 0.0, 0.0);
-    close_tol(ev("GAMMA.DIST", vec![n(2.0), n(1.0), n(2.0), b(false)]), 0.5 * (-1.0f64).exp(), 1e-15);
-    close_tol(ev("GAMMA.DIST", vec![n(2.0), n(1.0), n(2.0), b(true)]), 1.0 - (-1.0f64).exp(), 1e-15);
+    close_tol(ev("GAMMA.DIST", vec![n(2.0), n(1.0), n(2.0), b(false)]), 0.5 * gridcraft_maths::exp(-1.0f64), 1e-15);
+    close_tol(ev("GAMMA.DIST", vec![n(2.0), n(1.0), n(2.0), b(true)]), 1.0 - gridcraft_maths::exp(-1.0f64), 1e-15);
     is_err(ev("GAMMA.DIST", vec![n(-0.1), n(1.0), n(2.0), b(false)]), CellError::Num);
 }
 
@@ -905,8 +905,8 @@ fn weibull_density_at_zero_is_zero() {
         close_tol(ev("WEIBULL.DIST", vec![n(0.0), n(shape), n(1.0), b(false)]), 0.0, 0.0);
         close_tol(ev("WEIBULL.DIST", vec![n(0.0), n(shape), n(1.0), b(true)]), 0.0, 0.0);
     }
-    close_tol(ev("WEIBULL.DIST", vec![n(1.0), n(1.0), n(1.0), b(false)]), (-1.0f64).exp(), 1e-15);
-    close_tol(ev("WEIBULL.DIST", vec![n(1.0), n(1.0), n(1.0), b(true)]), 1.0 - (-1.0f64).exp(), 1e-15);
+    close_tol(ev("WEIBULL.DIST", vec![n(1.0), n(1.0), n(1.0), b(false)]), gridcraft_maths::exp(-1.0f64), 1e-15);
+    close_tol(ev("WEIBULL.DIST", vec![n(1.0), n(1.0), n(1.0), b(true)]), 1.0 - gridcraft_maths::exp(-1.0f64), 1e-15);
     is_err(ev("WEIBULL.DIST", vec![n(-0.1), n(1.0), n(1.0), b(false)]), CellError::Num);
 }
 
@@ -1116,7 +1116,7 @@ fn allowed(want: f64) -> f64 {
     if want == 0.0 {
         return 1e-300;
     }
-    1e-13 + 2e-16 * want.abs().ln().abs()
+    1e-13 + 2e-16 * gridcraft_maths::ln(want.abs()).abs()
 }
 
 #[test]
@@ -1158,16 +1158,16 @@ fn binom_and_poisson_edge_cases() {
         // n = 0
         close(pm(0.0, 0.0, 0.3), 1.0);
         // k = n is certain when cumulative and p^n otherwise
-        close(pm(20.0, 20.0, 0.5), if cum { 1.0 } else { 0.5f64.powi(20) });
-        close_tol(pm(10_000.0, 10_000.0, 0.999), if cum { 1.0 } else { 0.999f64.powi(10_000) }, 1e-12);
+        close(pm(20.0, 20.0, 0.5), if cum { 1.0 } else { gridcraft_maths::powi(0.5f64, 20) });
+        close_tol(pm(10_000.0, 10_000.0, 0.999), if cum { 1.0 } else { gridcraft_maths::powi(0.999f64, 10_000) }, 1e-12);
         // k = 0 is q^n
-        close_tol(pm(0.0, 1000.0, 0.001), 0.999f64.powi(1000), 1e-12);
-        close_tol(pm(0.0, 100_000.0, 0.00001), (1.0f64 - 1e-5).powi(100_000), 1e-9);
+        close_tol(pm(0.0, 1000.0, 0.001), gridcraft_maths::powi(0.999f64, 1000), 1e-12);
+        close_tol(pm(0.0, 100_000.0, 0.00001), gridcraft_maths::powi(1.0f64 - 1e-5, 100_000), 1e-9);
     }
     close(ev("POISSON.DIST", vec![n(0.0), n(0.0), b(false)]), 1.0);
     close(ev("POISSON.DIST", vec![n(4.0), n(0.0), b(false)]), 0.0);
     close(ev("POISSON.DIST", vec![n(4.0), n(0.0), b(true)]), 1.0);
-    close_tol(ev("POISSON.DIST", vec![n(0.0), n(3.0), b(true)]), (-3.0f64).exp(), 1e-15);
+    close_tol(ev("POISSON.DIST", vec![n(0.0), n(3.0), b(true)]), gridcraft_maths::exp(-3.0f64), 1e-15);
     // Fractions truncate as before.
     close(ev("BINOM.DIST", vec![n(6.9), n(10.9), n(0.5), b(false)]), 0.205078125);
     // The 10,000 trial switch of the method no longer shows: neighbours agree to 1e-14.

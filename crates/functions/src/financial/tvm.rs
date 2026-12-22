@@ -16,8 +16,8 @@ fn pmt_calc(rate: f64, nper: f64, pv: f64, fv: f64, typ: f64) -> f64 {
     if rate <= -1.0 {
         return f64::NAN;
     }
-    let l = nper * rate.ln_1p();
-    let m = l.exp_m1();
+    let l = nper * gridcraft_maths::ln_1p(rate);
+    let m = gridcraft_maths::exp_m1(l);
     let k = 1.0 + rate * typ;
     if m > 0.0 {
         // (fv + pv*p) / (p - 1) = pv + (pv + fv) / (p - 1), without the cancellation in p - 1.
@@ -28,7 +28,7 @@ fn pmt_calc(rate: f64, nper: f64, pv: f64, fv: f64, typ: f64) -> f64 {
         -(rate * (pv + fv + pv * m)) / (k * m)
     } else {
         // p well below 1: m nears -1 and pv*m would swallow pv + fv, so use p itself.
-        -(rate * (fv + pv * l.exp())) / (k * m)
+        -(rate * (fv + pv * gridcraft_maths::exp(l))) / (k * m)
     }
 }
 
@@ -36,7 +36,7 @@ fn fv_calc(rate: f64, nper: f64, pmt: f64, pv: f64, typ: f64) -> f64 {
     if rate == 0.0 {
         return -(pv + pmt * nper);
     }
-    let p = (1.0 + rate).powf(nper);
+    let p = gridcraft_maths::powf(1.0 + rate, nper);
     -(pv * p + pmt * (1.0 + rate * typ) * (p - 1.0) / rate)
 }
 
@@ -44,7 +44,7 @@ fn pv_calc(rate: f64, nper: f64, pmt: f64, fv: f64, typ: f64) -> f64 {
     if rate == 0.0 {
         return -(fv + pmt * nper);
     }
-    let p = (1.0 + rate).powf(nper);
+    let p = gridcraft_maths::powf(1.0 + rate, nper);
     -(fv + pmt * (1.0 + rate * typ) * (p - 1.0) / rate) / p
 }
 
@@ -85,7 +85,7 @@ pub(super) fn nper(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
     if q <= 0.0 || rate <= -1.0 {
         return Err(CellError::Num);
     }
-    num_val(q.ln() / (1.0 + rate).ln())
+    num_val(gridcraft_maths::ln(q) / gridcraft_maths::ln(1.0 + rate))
 }
 
 fn ipmt_calc(rate: f64, per: f64, nper: f64, pv: f64, fv: f64, typ: f64) -> f64 {
@@ -167,7 +167,7 @@ fn rate_equation(r: f64, np: f64, pmt: f64, pv: f64, fv: f64, typ: f64) -> (f64,
     if r == 0.0 {
         return (pv + pmt * np + fv, pv.abs() + (pmt * np).abs() + fv.abs());
     }
-    let p = (1.0 + r).powf(np);
+    let p = gridcraft_maths::powf(1.0 + r, np);
     let (a, b) = (pv * p, pmt * (1.0 / r + typ) * (p - 1.0));
     (a + b + fv, a.abs() + b.abs() + fv.abs())
 }
@@ -306,7 +306,7 @@ fn dated_flows(values: &Arg, dates: &Arg, lenient: bool) -> R<(Vec<f64>, Vec<f64
 
 fn xnpv_calc(rate: f64, v: &[f64], d: &[f64]) -> f64 {
     let d0 = d.first().copied().unwrap_or(0.0);
-    v.iter().zip(d).map(|(x, t)| x / (1.0 + rate).powf((t - d0) / 365.0)).sum()
+    v.iter().zip(d).map(|(x, t)| x / gridcraft_maths::powf(1.0 + rate, (t - d0) / 365.0)).sum()
 }
 
 pub(super) fn xnpv(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
@@ -367,7 +367,7 @@ impl XirrSolver<'_> {
         }
         let mut sum = 0.0;
         for (x, t) in self.values.iter().zip(&self.years) {
-            sum += x / base.powf(*t);
+            sum += x / gridcraft_maths::powf(base, *t);
         }
         if sum.is_finite() { Ok(sum) } else { Err(CellError::Num) }
     }
@@ -545,16 +545,16 @@ pub(super) fn mirr(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
     let (mut pos, mut neg) = (0.0, 0.0);
     for (i, x) in v.iter().enumerate() {
         if *x > 0.0 {
-            pos += x / (1.0 + rr).powi(i as i32);
+            pos += x / gridcraft_maths::powi(1.0 + rr, i as i32);
         } else if *x < 0.0 {
-            neg += x / (1.0 + fr).powi(i as i32);
+            neg += x / gridcraft_maths::powi(1.0 + fr, i as i32);
         }
     }
     // No positive flow is not an error in Excel: the formula below gives -1.
     if neg == 0.0 {
         return Err(CellError::Div0);
     }
-    let r = (-pos * (1.0 + rr).powf(n - 1.0) / neg).powf(1.0 / (n - 1.0)) - 1.0;
+    let r = gridcraft_maths::powf(-pos * gridcraft_maths::powf(1.0 + rr, n - 1.0) / neg, 1.0 / (n - 1.0)) - 1.0;
     num_val(r)
 }
 
@@ -577,7 +577,7 @@ pub(super) fn effect(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
     if nom <= 0.0 || n < 1.0 {
         return Err(CellError::Num);
     }
-    num_val((1.0 + nom / n).powf(n) - 1.0)
+    num_val(gridcraft_maths::powf(1.0 + nom / n, n) - 1.0)
 }
 
 pub(super) fn nominal(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
@@ -585,7 +585,7 @@ pub(super) fn nominal(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
     if eff <= 0.0 || n < 1.0 {
         return Err(CellError::Num);
     }
-    num_val(n * ((1.0 + eff).powf(1.0 / n) - 1.0))
+    num_val(n * (gridcraft_maths::powf(1.0 + eff, 1.0 / n) - 1.0))
 }
 
 pub(super) fn ispmt(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
@@ -601,7 +601,7 @@ pub(super) fn pduration(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
     if rate <= 0.0 || pv <= 0.0 || fv <= 0.0 {
         return Err(CellError::Num);
     }
-    num_val((fv.ln() - pv.ln()) / (1.0 + rate).ln())
+    num_val((gridcraft_maths::ln(fv) - gridcraft_maths::ln(pv)) / gridcraft_maths::ln(1.0 + rate))
 }
 
 pub(super) fn rri(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
@@ -609,7 +609,7 @@ pub(super) fn rri(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {
     if np <= 0.0 || pv == 0.0 {
         return Err(CellError::Num);
     }
-    num_val((fv / pv).powf(1.0 / np) - 1.0)
+    num_val(gridcraft_maths::powf(fv / pv, 1.0 / np) - 1.0)
 }
 
 fn dollar_digits(fraction: f64) -> R<f64> {
@@ -619,7 +619,7 @@ fn dollar_digits(fraction: f64) -> R<f64> {
     if fraction < 1.0 {
         return Err(CellError::Div0);
     }
-    Ok(10f64.powf(fraction.log10().ceil()))
+    Ok(gridcraft_maths::powf(10f64, gridcraft_maths::log10(fraction).ceil()))
 }
 
 pub(super) fn dollarde(a: &[Arg], _c: &mut dyn Ctx) -> R<Value> {

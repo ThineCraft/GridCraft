@@ -143,7 +143,28 @@ impl ZipOut {
         self.zip.add(name, data, craft_opc::Compression::Deflate).map_err(error)
     }
     pub fn finish(self) -> Result<Vec<u8>, IoError> {
-        self.zip.finish().map_err(error)
+        let mut bytes = self.zip.finish().map_err(error)?;
+        same_host_on_every_platform(&mut bytes);
+        Ok(bytes)
+    }
+}
+
+/// The `zip` crate records the writing platform in each central directory record ("version made
+/// by", high byte). Desktop and browser must write the same checkpoint bytes, so every record
+/// names the same host: 0 (MS-DOS), as the Windows build always has.
+fn same_host_on_every_platform(bytes: &mut [u8]) {
+    let le = |b: &[u8], at: usize, len: usize| -> Option<usize> {
+        b.get(at..at.checked_add(len)?).map(|s| s.iter().rev().fold(0, |n, &byte| (n << 8) | usize::from(byte)))
+    };
+    // The end record, which has no comment here, gives where the central directory starts.
+    let Some(mut at) = bytes.len().checked_sub(22).and_then(|end| le(bytes, end + 16, 4)) else { return };
+    while bytes.get(at..).is_some_and(|rest| rest.starts_with(b"PK\x01\x02")) {
+        let lengths = [28, 30, 32].map(|field| le(bytes, at + field, 2));
+        if let Some(host) = bytes.get_mut(at + 5) {
+            *host = 0;
+        }
+        let [Some(name), Some(extra), Some(comment)] = lengths else { return };
+        at += 46 + name + extra + comment;
     }
 }
 

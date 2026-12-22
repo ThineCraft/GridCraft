@@ -33,7 +33,7 @@ impl Rng {
     /// Standard normal (Box–Muller).
     fn normal(&mut self) -> f64 {
         let u = self.uniform().max(f64::MIN_POSITIVE);
-        (-2.0 * u.ln()).sqrt() * (std::f64::consts::TAU * self.uniform()).cos()
+        (-2.0 * gridcraft_maths::ln(u)).sqrt() * gridcraft_maths::cos(std::f64::consts::TAU * self.uniform())
     }
 }
 

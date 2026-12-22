@@ -267,7 +267,7 @@ fn binary_scalar(op: BinOp, a: &Value, b: &Value, sys: gridcraft_core::DateSyste
             } else if x == 0.0 && y < 0.0 {
                 Value::Error(CellError::Div0)
             } else {
-                Value::number(x.powf(y))
+                Value::number(gridcraft_maths::powf(x, y))
             }
         }),
         BinOp::Concat => match (a.to_text(), b.to_text()) {

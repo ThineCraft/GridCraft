@@ -46,7 +46,7 @@ pub(crate) fn fit_trendline(t: &Trendline, pts: &[(f64, f64)]) -> Option<TrendFi
     let data: Vec<(f64, f64)> = pts
         .iter()
         .filter(|(x, y)| x.is_finite() && y.is_finite() && (!log_x(kind) || *x > 0.0) && (!log_y(kind) || *y > 0.0))
-        .map(|&(x, y)| (if log_x(kind) { x.ln() } else { x }, if log_y(kind) { y.ln() } else { y }))
+        .map(|&(x, y)| (if log_x(kind) { gridcraft_maths::ln(x) } else { x }, if log_y(kind) { gridcraft_maths::ln(y) } else { y }))
         .collect();
     if data.len() < 2 || data.len() <= d {
         return None;
@@ -54,7 +54,7 @@ pub(crate) fn fit_trendline(t: &Trendline, pts: &[(f64, f64)]) -> Option<TrendFi
     // Set Intercept applies to linear, exponential and polynomial trendlines; it fixes Y at x = 0.
     let fixed = match kind {
         TrendlineKind::Linear | TrendlineKind::Polynomial(_) => t.intercept,
-        TrendlineKind::Exponential => t.intercept.filter(|b| *b > 0.0).map(f64::ln),
+        TrendlineKind::Exponential => t.intercept.filter(|b| *b > 0.0).map(gridcraft_maths::ln),
         _ => None,
     }
     .filter(|b| b.is_finite());
@@ -75,7 +75,7 @@ pub(crate) fn fit_trendline(t: &Trendline, pts: &[(f64, f64)]) -> Option<TrendFi
         // `d` is at most 6, so the powers `first..=d` always fit the array (no allocation per point).
         let mut buf = [0.0f64; 7];
         for (slot, k) in buf.iter_mut().zip(first..=d) {
-            *slot = u.powi(k as i32);
+            *slot = gridcraft_maths::powi(u, k as i32);
         }
         let pows = buf.get(..m)?;
         for (i, pi) in pows.iter().enumerate() {
@@ -101,9 +101,9 @@ pub(crate) fn fit_trendline(t: &Trendline, pts: &[(f64, f64)]) -> Option<TrendFi
     let mean = data.iter().map(|p| p.1).sum::<f64>() / n;
     let (mut ss_res, mut ss_tot) = (0.0f64, 0.0f64);
     for &(x, y) in &data {
-        ss_res += (y - fit.poly(x)).powi(2);
+        ss_res += gridcraft_maths::powi(y - fit.poly(x), 2);
         // A set intercept is LINEST(y - b, x, FALSE): the total sum of squares is not centred.
-        ss_tot += if fixed.is_some() { (y - b0).powi(2) } else { (y - mean).powi(2) };
+        ss_tot += if fixed.is_some() { gridcraft_maths::powi(y - b0, 2) } else { gridcraft_maths::powi(y - mean, 2) };
     }
     let r2 = (ss_tot > 0.0 && ss_tot.is_finite() && ss_res.is_finite()).then(|| 1.0 - ss_res / ss_tot);
     Some(TrendFit { r2, ..fit })
@@ -153,12 +153,12 @@ fn solve(mut a: Vec<Vec<f64>>, mut b: Vec<f64>) -> Option<Vec<f64>> {
 fn expand(a: &[f64], c: f64, s: f64) -> Option<Vec<f64>> {
     let mut out = vec![0.0f64; a.len()];
     for (k, ak) in a.iter().enumerate() {
-        let lead = ak / s.powi(k as i32);
+        let lead = ak / gridcraft_maths::powi(s, k as i32);
         let mut binom = 1.0f64;
         for j in 0..=k {
             // C(k, j) · (-c)^(k-j) · X^j
             if let Some(o) = out.get_mut(j) {
-                *o += lead * binom * (-c).powi((k - j) as i32);
+                *o += lead * binom * gridcraft_maths::powi(-c, (k - j) as i32);
             }
             binom = binom * (k - j) as f64 / (j + 1) as f64;
         }
@@ -175,9 +175,9 @@ impl TrendFit {
 
     /// The trendline's y at `x`; `None` outside its domain (x ≤ 0 for log/power) or when not finite.
     pub(crate) fn eval(&self, x: f64) -> Option<f64> {
-        let xx = if log_x(self.kind) { if x > 0.0 { x.ln() } else { return None } } else { x };
+        let xx = if log_x(self.kind) { if x > 0.0 { gridcraft_maths::ln(x) } else { return None } } else { x };
         let p = self.poly(xx);
-        let y = if log_y(self.kind) { p.exp() } else { p };
+        let y = if log_y(self.kind) { gridcraft_maths::exp(p) } else { p };
         y.is_finite().then_some(y)
     }
 
@@ -186,8 +186,8 @@ impl TrendFit {
         let c0 = self.coef.first().copied().unwrap_or(0.0);
         let c1 = self.coef.get(1).copied().unwrap_or(0.0);
         match self.kind {
-            TrendlineKind::Exponential => format!("y = {}e^({}x)", num_text(c0.exp()), num_text(c1)),
-            TrendlineKind::Power => format!("y = {}x^{}", num_text(c0.exp()), num_text(c1)),
+            TrendlineKind::Exponential => format!("y = {}e^({}x)", num_text(gridcraft_maths::exp(c0)), num_text(c1)),
+            TrendlineKind::Power => format!("y = {}x^{}", num_text(gridcraft_maths::exp(c0)), num_text(c1)),
             TrendlineKind::Logarithmic => terms(&[(c1, "ln(x)"), (c0, "")]),
             _ => {
                 let parts: Vec<(f64, &str)> = self.coef.iter().enumerate().rev().map(|(k, c)| (*c, POWERS.get(k).copied().unwrap_or("x"))).collect();
@@ -410,14 +410,14 @@ mod tests {
         let data: Vec<(f64, f64)> = pts
             .iter()
             .filter(|(x, y)| x.is_finite() && y.is_finite() && (!log_x(kind) || *x > 0.0) && (!log_y(kind) || *y > 0.0))
-            .map(|&(x, y)| (if log_x(kind) { x.ln() } else { x }, if log_y(kind) { y.ln() } else { y }))
+            .map(|&(x, y)| (if log_x(kind) { gridcraft_maths::ln(x) } else { x }, if log_y(kind) { gridcraft_maths::ln(y) } else { y }))
             .collect();
         if data.len() < 2 || data.len() <= d {
             return None;
         }
         let fixed = match kind {
             TrendlineKind::Linear | TrendlineKind::Polynomial(_) => t.intercept,
-            TrendlineKind::Exponential => t.intercept.filter(|b| *b > 0.0).map(f64::ln),
+            TrendlineKind::Exponential => t.intercept.filter(|b| *b > 0.0).map(gridcraft_maths::ln),
             _ => None,
         }
         .filter(|b| b.is_finite());
@@ -434,7 +434,7 @@ mod tests {
         let mut aty = vec![0.0f64; m];
         for &(x, y) in &data {
             let u = (x - center) / scale;
-            let pows: Vec<f64> = (first..=d).map(|k| u.powi(k as i32)).collect();
+            let pows: Vec<f64> = (first..=d).map(|k| gridcraft_maths::powi(u, k as i32)).collect();
             for (i, pi) in pows.iter().enumerate() {
                 aty[i] += pi * (y - b0);
                 for (j, pj) in pows.iter().enumerate() {
@@ -452,8 +452,8 @@ mod tests {
         let mean = data.iter().map(|p| p.1).sum::<f64>() / n;
         let (mut ss_res, mut ss_tot) = (0.0f64, 0.0f64);
         for &(x, y) in &data {
-            ss_res += (y - fit.poly(x)).powi(2);
-            ss_tot += if fixed.is_some() { (y - b0).powi(2) } else { (y - mean).powi(2) };
+            ss_res += gridcraft_maths::powi(y - fit.poly(x), 2);
+            ss_tot += if fixed.is_some() { gridcraft_maths::powi(y - b0, 2) } else { gridcraft_maths::powi(y - mean, 2) };
         }
         let r2 = (ss_tot > 0.0 && ss_tot.is_finite() && ss_res.is_finite()).then(|| 1.0 - ss_res / ss_tot);
         Some(TrendFit { r2, ..fit })
@@ -477,7 +477,7 @@ mod tests {
             let pts: Vec<(f64, f64)> = (0..n)
                 .map(|i| {
                     let x = i as f64 * (1.0 + r.unit()) + 1.0;
-                    let y = if case % 4 == 0 { f64::NAN } else { (r.unit() + 0.6) * 10f64.powi((case % 7) - 2) };
+                    let y = if case % 4 == 0 { f64::NAN } else { (r.unit() + 0.6) * gridcraft_maths::powi(10f64, (case % 7) - 2) };
                     (x, if case % 4 == 0 && i % 3 != 0 { r.unit() + 1.0 } else { y })
                 })
                 .collect();

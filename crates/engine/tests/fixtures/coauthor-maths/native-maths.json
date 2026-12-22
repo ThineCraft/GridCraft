@@ -1,7 +1,7 @@
 {
   "platform": "x86_64-windows-msvc",
   "entered": "7b86015dd650992251e0314c643a26ad2e64fd68f9337e682e0a1c7b3cfc7fd3",
-  "computed": "ffdc4ab65058021bc795c9f8b290de12e99b6c2c19c2d1d9dc9cc0c0d623c3ae",
+  "computed": "eb637c4b045e89f68bf6867aca39c5b78e486e186eedf599b50af71913502d14",
   "items": [
     {
       "stream": "entered",
@@ -8286,7 +8286,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!AA1",
-      "canonical": "num 3fb9af93cd234413 (0.1003353477310756)"
+      "canonical": "num 3fb9af93cd234412 (0.10033534773107558)"
     },
     {
       "stream": "computed",
@@ -8386,7 +8386,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!J2",
-      "canonical": "num 3fc6a09e667f3bcd (0.1767766952966369)"
+      "canonical": "num 3fc6a09e667f3bcc (0.17677669529663687)"
     },
     {
       "stream": "computed",
@@ -8471,7 +8471,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!AA2",
-      "canonical": "num 3fe193ea7aad030b (0.5493061443340549)"
+      "canonical": "num 3fe193ea7aad030a (0.5493061443340548)"
     },
     {
       "stream": "computed",
@@ -8566,7 +8566,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!I3",
-      "canonical": "num 3fe63003fbb4c375 (0.6933612743506347)"
+      "canonical": "num 3fe63003fbb4c376 (0.6933612743506348)"
     },
     {
       "stream": "computed",
@@ -8656,7 +8656,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!AA3",
-      "canonical": "num 3fd62e42fefa39ee (0.3465735902799726)"
+      "canonical": "num 3fd62e42fefa39ef (0.34657359027997264)"
     },
     {
       "stream": "computed",
@@ -8751,12 +8751,12 @@
     {
       "stream": "computed",
       "key": "Sheet1!I4",
-      "canonical": "num 3fec69b5a72f1a99 (0.8879040017426006)"
+      "canonical": "num 3fec69b5a72f1a9a (0.8879040017426008)"
     },
     {
       "stream": "computed",
       "key": "Sheet1!J4",
-      "canonical": "num 3fda3cd72ed9866d (0.409963413001697)"
+      "canonical": "num 3fda3cd72ed9866c (0.4099634130016969)"
     },
     {
       "stream": "computed",
@@ -8826,7 +8826,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!X4",
-      "canonical": "num 3fe356fb17af2e91 (0.6043677771171635)"
+      "canonical": "num 3fe356fb17af2e90 (0.6043677771171634)"
     },
     {
       "stream": "computed",
@@ -8841,7 +8841,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!AA4",
-      "canonical": "num 3febc0ed0947fbe9 (0.8673005276940532)"
+      "canonical": "num 3febc0ed0947fbe8 (0.8673005276940531)"
     },
     {
       "stream": "computed",
@@ -8976,7 +8976,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!Q5",
-      "canonical": "num 3ff91c306b2c13ac (1.569382113114652)"
+      "canonical": "num 3ff91c306b2c13ad (1.5693821131146521)"
     },
     {
       "stream": "computed",
@@ -9001,7 +9001,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!V5",
-      "canonical": "num 3ff2cd9e2617123c (1.175199650563754)"
+      "canonical": "num 3ff2cd9e2617123d (1.1751996505637543)"
     },
     {
       "stream": "computed",
@@ -9126,7 +9126,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!J6",
-      "canonical": "num 4016a09e667f3bcd (5.656854249492381)"
+      "canonical": "num 4016a09e667f3bcc (5.65685424949238)"
     },
     {
       "stream": "computed",
@@ -9186,7 +9186,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!V6",
-      "canonical": "num 400d03cf63b6e19f (3.6268604078470186)"
+      "canonical": "num 400d03cf63b6e1a0 (3.626860407847019)"
     },
     {
       "stream": "computed",
@@ -9316,12 +9316,12 @@
     {
       "stream": "computed",
       "key": "Sheet1!K7",
-      "canonical": "num 3fc7622c78a98a07 (0.18268352405273466)"
+      "canonical": "num 3fc7622c78a98a08 (0.1826835240527347)"
     },
     {
       "stream": "computed",
       "key": "Sheet1!L7",
-      "canonical": "num 3ff729ebc574421d (1.4477346146633245)"
+      "canonical": "num 3ff729ebc574421c (1.4477346146633243)"
     },
     {
       "stream": "computed",
@@ -9376,7 +9376,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!W7",
-      "canonical": "num 401e70c4a4f41684 (7.610125138662287)"
+      "canonical": "num 401e70c4a4f41685 (7.610125138662288)"
     },
     {
       "stream": "computed",
@@ -9511,12 +9511,12 @@
     {
       "stream": "computed",
       "key": "Sheet1!M8",
-      "canonical": "num 3ffb93bbf8582e13 (1.7235679341273495)"
+      "canonical": "num 3ffb93bbf8582e12 (1.7235679341273493)"
     },
     {
       "stream": "computed",
       "key": "Sheet1!N8",
-      "canonical": "num 3fe6a09e667f3bcd (0.7071067811865476)"
+      "canonical": "num 3fe6a09e667f3bcc (0.7071067811865475)"
     },
     {
       "stream": "computed",
@@ -9551,7 +9551,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!U8",
-      "canonical": "num 3fdedec9c192bfab (0.482347907101025)"
+      "canonical": "num 3fdedec9c192bfaa (0.48234790710102493)"
     },
     {
       "stream": "computed",
@@ -9561,7 +9561,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!W8",
-      "canonical": "num 3ff531994ce525ba (1.324609089252006)"
+      "canonical": "num 3ff531994ce525b9 (1.3246090892520057)"
     },
     {
       "stream": "computed",
@@ -9581,7 +9581,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!AA8",
-      "canonical": "num 3ff0f2eb07023068 (1.059306170823243)"
+      "canonical": "num 3ff0f2eb07023069 (1.0593061708232432)"
     },
     {
       "stream": "computed",
@@ -9731,7 +9731,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!T9",
-      "canonical": "num 3fd8a66bab68f64f (0.3851575063634742)"
+      "canonical": "num 3fd8a66bab68f64e (0.3851575063634741)"
     },
     {
       "stream": "computed",
@@ -9761,7 +9761,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!Z9",
-      "canonical": "num 3fffb9206e748ee9 (1.9826969446812035)"
+      "canonical": "num 3fffb9206e748ee8 (1.9826969446812033)"
     },
     {
       "stream": "computed",
@@ -9866,7 +9866,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!J10",
-      "canonical": "num 4073c3a4edfa9759 (316.22776601683796)"
+      "canonical": "num 4073c3a4edfa9758 (316.2277660168379)"
     },
     {
       "stream": "computed",
@@ -9931,7 +9931,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!W10",
-      "canonical": "num 40c5829dd053712d (11013.232920103323)"
+      "canonical": "num 40c5829dd053712e (11013.232920103324)"
     },
     {
       "stream": "computed",
@@ -10231,7 +10231,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!I12",
-      "canonical": "num 2b2bff2ee48e0595 (0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000128)"
+      "canonical": "num 2b2bff2ee48e0594 (0.00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000127)"
     },
     {
       "stream": "computed",
@@ -10621,7 +10621,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!M14",
-      "canonical": "num 3fe6a09e667f3bcd (0.7071067811865476)"
+      "canonical": "num 3fe6a09e667f3bcc (0.7071067811865475)"
     },
     {
       "stream": "computed",
@@ -10806,7 +10806,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!M15",
-      "canonical": "num 3fc6a09e667f3bcd (0.1767766952966369)"
+      "canonical": "num 3fc6a09e667f3bcc (0.17677669529663687)"
     },
     {
       "stream": "computed",
@@ -10821,7 +10821,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!P15",
-      "canonical": "num 3fe7e79b4e00bb14 (0.7470222972386602)"
+      "canonical": "num 3fe7e79b4e00bb15 (0.7470222972386603)"
     },
     {
       "stream": "computed",
@@ -10856,7 +10856,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!W15",
-      "canonical": "num 40188776e4b30aa4 (6.132289479663687)"
+      "canonical": "num 40188776e4b30aa3 (6.132289479663686)"
     },
     {
       "stream": "computed",
@@ -10971,7 +10971,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!I16",
-      "canonical": "num 3fe56bfea66ef78d (0.6694329500821695)"
+      "canonical": "num 3fe56bfea66ef78e (0.6694329500821696)"
     },
     {
       "stream": "computed",
@@ -11031,12 +11031,12 @@
     {
       "stream": "computed",
       "key": "Sheet1!U16",
-      "canonical": "num 3fc94441f8f7260c (0.19739555984988078)"
+      "canonical": "num 3fc94441f8f7260d (0.1973955598498808)"
     },
     {
       "stream": "computed",
       "key": "Sheet1!V16",
-      "canonical": "num 3fd37d42af54b927 (0.30452029344714265)"
+      "canonical": "num 3fd37d42af54b928 (0.3045202934471427)"
     },
     {
       "stream": "computed",
@@ -11051,7 +11051,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!Y16",
-      "canonical": "num 3fd2ec4ea565fcc1 (0.29567304756342244)"
+      "canonical": "num 3fd2ec4ea565fcc2 (0.2956730475634225)"
     },
     {
       "stream": "computed",
@@ -11061,7 +11061,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!AA16",
-      "canonical": "num 3fd3cf2b50617c97 (0.3095196042031118)"
+      "canonical": "num 3fd3cf2b50617c96 (0.30951960420311175)"
     },
     {
       "stream": "computed",
@@ -11161,7 +11161,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!J17",
-      "canonical": "num 47b7ca5342cf484f (31622776601683740000000000000000000000)"
+      "canonical": "num 47b7ca5342cf4850 (31622776601683747000000000000000000000)"
     },
     {
       "stream": "computed",
@@ -11341,7 +11341,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!I18",
-      "canonical": "num 3f960fb8a566f629 (0.021544346900318843)"
+      "canonical": "num 3f960fb8a566f628 (0.02154434690031884)"
     },
     {
       "stream": "computed",
@@ -11401,7 +11401,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!U18",
-      "canonical": "num 3edbf647612d6f1c (0.000006666666666567901)"
+      "canonical": "num 3edbf647612d6f1b (0.0000066666666665679)"
     },
     {
       "stream": "computed",
@@ -11431,7 +11431,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!AA18",
-      "canonical": "num 3ee4f8b588e6698d (0.000010000000000333332)"
+      "canonical": "num 3ee4f8b588e6698e (0.000010000000000333334)"
     },
     {
       "stream": "computed",
@@ -11616,7 +11616,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!AA19",
-      "canonical": "num 3ee4f8b588e6698e (0.000010000000000333334)"
+      "canonical": "num 3ee4f8b588e6698f (0.000010000000000333335)"
     },
     {
       "stream": "computed",
@@ -11801,7 +11801,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!AA20",
-      "canonical": "num 3ee4f8b588e6698f (0.000010000000000333335)"
+      "canonical": "num 3ee4f8b588e66990 (0.000010000000000333337)"
     },
     {
       "stream": "computed",
@@ -12081,7 +12081,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!I22",
-      "canonical": "num 3fb999999999999b (0.10000000000000002)"
+      "canonical": "num 3fb999999999999a (0.1)"
     },
     {
       "stream": "computed",
@@ -12141,7 +12141,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!U22",
-      "canonical": "num 3f45d8678da0e3e4 (0.000666666567901261)"
+      "canonical": "num 3f45d8678da0e3e3 (0.0006666665679012609)"
     },
     {
       "stream": "computed",
@@ -12466,7 +12466,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!L24",
-      "canonical": "num 3fdb4d142e995c49 (0.42657951880159267)"
+      "canonical": "num 3fdb4d142e995c48 (0.4265795188015926)"
     },
     {
       "stream": "computed",
@@ -12511,7 +12511,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!U24",
-      "canonical": "num 3fb10a9c765f3723 (0.0665681637758238)"
+      "canonical": "num 3fb10a9c765f3724 (0.06656816377582381)"
     },
     {
       "stream": "computed",
@@ -12726,7 +12726,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!AA25",
-      "canonical": "num 3fb9af93cd234413 (0.1003353477310756)"
+      "canonical": "num 3fb9af93cd234412 (0.10033534773107558)"
     },
     {
       "stream": "computed",
@@ -12836,7 +12836,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!L26",
-      "canonical": "num 3fdb4d142e995c49 (0.42657951880159267)"
+      "canonical": "num 3fdb4d142e995c4a (0.4265795188015927)"
     },
     {
       "stream": "computed",
@@ -12896,7 +12896,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!X26",
-      "canonical": "num 3fb983d7795f413b (0.09966799462495583)"
+      "canonical": "num 3fb983d7795f413c (0.09966799462495585)"
     },
     {
       "stream": "computed",
@@ -13076,7 +13076,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!W27",
-      "canonical": "num 40c5829dd0537122 (11013.232920103303)"
+      "canonical": "num 40c5829dd0537123 (11013.232920103304)"
     },
     {
       "stream": "computed",
@@ -13086,7 +13086,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!Y27",
-      "canonical": "num 4007fc5c506d2bdb (2.99822295029797)"
+      "canonical": "num 4007fc5c506d2bda (2.9982229502979694)"
     },
     {
       "stream": "computed",
@@ -13196,7 +13196,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!J28",
-      "canonical": "num 4073c3a4edfa9759 (316.22776601683796)"
+      "canonical": "num 4073c3a4edfa9758 (316.2277660168379)"
     },
     {
       "stream": "computed",
@@ -13261,7 +13261,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!W28",
-      "canonical": "num 40c5829dd053712d (11013.232920103323)"
+      "canonical": "num 40c5829dd053712e (11013.232920103324)"
     },
     {
       "stream": "computed",
@@ -13391,7 +13391,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!L29",
-      "canonical": "num 4002c0fb09811e7f (2.3442288153199224)"
+      "canonical": "num 4002c0fb09811e7e (2.344228815319922)"
     },
     {
       "stream": "computed",
@@ -13441,7 +13441,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!V29",
-      "canonical": "num 40c5829dced6999d (11013.232874703413)"
+      "canonical": "num 40c5829dced6999c (11013.232874703412)"
     },
     {
       "stream": "computed",
@@ -13456,12 +13456,12 @@
     {
       "stream": "computed",
       "key": "Sheet1!Y29",
-      "canonical": "num 4007fc5c506d2bdc (2.9982229502979703)"
+      "canonical": "num 4007fc5c506d2bdb (2.99822295029797)"
     },
     {
       "stream": "computed",
       "key": "Sheet1!Z29",
-      "canonical": "num 4007f21ed1ce05d4 (2.993222846126381)"
+      "canonical": "num 4007f21ed1ce05d5 (2.9932228461263812)"
     },
     {
       "stream": "computed",
@@ -13756,12 +13756,12 @@
     {
       "stream": "computed",
       "key": "Sheet1!K31",
-      "canonical": "num 3f3a1721471fe40d (0.00039810717055349735)"
+      "canonical": "num 3f3a1721471fe40c (0.0003981071705534973)"
     },
     {
       "stream": "computed",
       "key": "Sheet1!L31",
-      "canonical": "num 4015fb4c6da959b1 (5.495408738576246)"
+      "canonical": "num 4015fb4c6da959b0 (5.495408738576245)"
     },
     {
       "stream": "computed",
@@ -13801,7 +13801,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!T31",
-      "canonical": "num 3f8eb7baf2082978 (0.014998875151850596)"
+      "canonical": "num 3f8eb7baf2082977 (0.014998875151850595)"
     },
     {
       "stream": "computed",
@@ -13831,7 +13831,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!Z31",
-      "canonical": "num 401531738dcbc627 (5.298292365610485)"
+      "canonical": "num 401531738dcbc626 (5.298292365610484)"
     },
     {
       "stream": "computed",
@@ -14331,7 +14331,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!O34",
-      "canonical": "num 3fe1ff026793f1bb (0.5623790762907029)"
+      "canonical": "num 3fe1ff026793f1bc (0.562379076290703)"
     },
     {
       "stream": "computed",
@@ -14486,7 +14486,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!I35",
-      "canonical": "num 4023ffffffffffff (9.999999999999998)"
+      "canonical": "num 4024000000000000 (10)"
     },
     {
       "stream": "computed",
@@ -14676,7 +14676,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!J36",
-      "canonical": "num 428702337e304307 (3162277660168.3784)"
+      "canonical": "num 428702337e304306 (3162277660168.378)"
     },
     {
       "stream": "computed",
@@ -14866,7 +14866,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!K37",
-      "canonical": "num 3e2b29ec0fbe4537 (0.0000000031622776601683808)"
+      "canonical": "num 3e2b29ec0fbe4538 (0.000000003162277660168381)"
     },
     {
       "stream": "computed",
@@ -15096,7 +15096,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!T38",
-      "canonical": "num 3eef75104d4afb55 (0.000014999999998874998)"
+      "canonical": "num 3eef75104d4afb54 (0.000014999999998874997)"
     },
     {
       "stream": "computed",
@@ -15236,7 +15236,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!K39",
-      "canonical": "num 3c670ef54646d49f (0.000000000000000010000000000000013)"
+      "canonical": "num 3c670ef54646d4a0 (0.000000000000000010000000000000015)"
     },
     {
       "stream": "computed",
@@ -15981,7 +15981,7 @@
     {
       "stream": "computed",
       "key": "Sheet1!L43",
-      "canonical": "num 4115a7f58e933f13 (354813.3892335754)"
+      "canonical": "num 4115a7f58e933f14 (354813.38923357544)"
     },
     {
       "stream": "computed",
@@ -18938,9 +18938,9 @@
     {
       "cell": "Sheet1!N8",
       "texts": [
-        "0.707106781186548",
+        "0.707106781186547",
         "0.707106781",
-        "7.071067811865480E-01",
+        "7.071067811865470E-01",
         "0.71",
         "0.7071067812"
       ]
@@ -21088,9 +21088,9 @@
     {
       "cell": "Sheet1!M14",
       "texts": [
-        "0.707106781186548",
+        "0.707106781186547",
         "0.707106781",
-        "7.071067811865480E-01",
+        "7.071067811865470E-01",
         "0.71",
         "0.7071067812"
       ]
@@ -27198,9 +27198,9 @@
     {
       "cell": "Sheet1!L31",
       "texts": [
-        "5.49540873857625",
+        "5.49540873857624",
         "5.495408739",
-        "5.495408738576250E+00",
+        "5.495408738576240E+00",
         "5.50",
         "5.4954087386"
       ]

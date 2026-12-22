@@ -65,7 +65,7 @@ impl RuleStats {
         let (sorted, counts) = numbers_in(sh, ranges, need);
         let n = sorted.len().max(1) as f64;
         let avg = sorted.iter().sum::<f64>() / n;
-        let std = (sorted.iter().map(|x| (x - avg).powi(2)).sum::<f64>() / n).sqrt();
+        let std = (sorted.iter().map(|x| gridcraft_maths::powi(x - avg, 2)).sum::<f64>() / n).sqrt();
         RuleStats { sorted, avg, std, counts }
     }
 }
@@ -560,7 +560,7 @@ mod tests {
         nums.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
         let n = nums.len().max(1) as f64;
         let avg = nums.iter().sum::<f64>() / n;
-        let std = (nums.iter().map(|x| (x - avg).powi(2)).sum::<f64>() / n).sqrt();
+        let std = (nums.iter().map(|x| gridcraft_maths::powi(x - avg, 2)).sum::<f64>() / n).sqrt();
         RuleStats { sorted: nums, avg, std, counts }
     }
 

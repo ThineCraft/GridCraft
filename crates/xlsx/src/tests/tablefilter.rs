@@ -1,6 +1,9 @@
 //! A sheet AutoFilter that filters a table is saved as the table's own filter (a file can't hold
 //! a sheet AutoFilter that overlaps a table), so the rows it hides reopen as filtered rows.
 
+// Test input only: exact powers of ten, never compared across platforms.
+#![allow(clippy::disallowed_methods)]
+
 use gridcraft_core::{CellRef, RangeRef, Value};
 use gridcraft_model::*;
 

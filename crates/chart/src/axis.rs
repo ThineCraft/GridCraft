@@ -1,5 +1,8 @@
 //! Value-axis scaling ("nice numbers") and label formatting.
 
+// Drawing only, never reaches cell values: the platform maths library is fine here.
+#![allow(clippy::disallowed_methods)]
+
 use gridcraft_core::{DateSystem, Value, number_to_text};
 use gridcraft_numfmt::{NumberFormat, format_value};
 

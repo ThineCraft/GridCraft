@@ -355,7 +355,7 @@ fn excel_precision(value: f64) -> f64 {
 
 /// Whether `value` is a whole number held exactly in an `f64`.
 fn is_exact_whole(value: f64) -> bool {
-    value.fract() == 0.0 && value.abs() < 2f64.powi(53)
+    value.fract() == 0.0 && value.abs() < gridcraft_maths::powi(2f64, 53)
 }
 
 pub(crate) fn round_to(value: f64, digits: i32) -> f64 {
@@ -372,7 +372,7 @@ pub(crate) fn round_to(value: f64, digits: i32) -> f64 {
     if digits >= 0 && is_exact_whole(value) {
         return value;
     }
-    let factor = 10f64.powi(digits);
+    let factor = gridcraft_maths::powi(10f64, digits);
     let scaled = excel_precision(value * factor);
     if !scaled.is_finite() {
         return value;
@@ -395,7 +395,7 @@ pub(crate) fn round_direction(value: f64, digits: i32, up: bool) -> f64 {
     if digits >= 0 && is_exact_whole(value) {
         return value;
     }
-    let factor = 10f64.powi(digits);
+    let factor = gridcraft_maths::powi(10f64, digits);
     let scaled = excel_precision(value * factor);
     if !scaled.is_finite() {
         return value;

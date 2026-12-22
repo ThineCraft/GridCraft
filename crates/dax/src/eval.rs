@@ -2004,7 +2004,7 @@ fn binary(op: BinaryOp, left: Scalar, right: Scalar) -> Result<Scalar, EvalError
                 BinaryOp::Sub => a - b,
                 BinaryOp::Mul => a * b,
                 BinaryOp::Div => a / b,
-                BinaryOp::Pow => a.powf(b),
+                BinaryOp::Pow => gridcraft_maths::powf(a, b),
                 _ => return Err(EvalError::new("unsupported arithmetic operator")),
             };
             if value.is_nan() {
@@ -2130,12 +2130,16 @@ fn scalar_function(name: &str, args: &[Scalar]) -> Result<Scalar, EvalError> {
             let digits = if args.len() > 1 { number(1)? as i32 } else { 0 };
             Ok(Scalar::Decimal(round_direction(number(0)?, digits, false)))
         }
-        "POWER" => Ok(Scalar::Decimal(number(0)?.powf(number(1)?))),
+        "POWER" => Ok(Scalar::Decimal(gridcraft_maths::powf(number(0)?, number(1)?))),
         "SQRT" => Ok(Scalar::Decimal(number(0)?.sqrt())),
-        "EXP" => Ok(Scalar::Decimal(number(0)?.exp())),
-        "LN" => Ok(Scalar::Decimal(number(0)?.ln())),
-        "LOG10" => Ok(Scalar::Decimal(number(0)?.log10())),
-        "LOG" => Ok(Scalar::Decimal(if args.len() > 1 { number(0)?.log(number(1)?) } else { number(0)?.log10() })),
+        "EXP" => Ok(Scalar::Decimal(gridcraft_maths::exp(number(0)?))),
+        "LN" => Ok(Scalar::Decimal(gridcraft_maths::ln(number(0)?))),
+        "LOG10" => Ok(Scalar::Decimal(gridcraft_maths::log10(number(0)?))),
+        "LOG" => Ok(Scalar::Decimal(if args.len() > 1 {
+            gridcraft_maths::ln(number(0)?) / gridcraft_maths::ln(number(1)?)
+        } else {
+            gridcraft_maths::log10(number(0)?)
+        })),
         "SIGN" => Ok(Scalar::Integer(number(0)?.signum() as i64)),
         "CEILING" | "ISO.CEILING" => {
             let value = number(0)?;
@@ -2176,9 +2180,9 @@ fn scalar_function(name: &str, args: &[Scalar]) -> Result<Scalar, EvalError> {
         "PI" => Ok(Scalar::Decimal(std::f64::consts::PI)),
         "DEGREES" => Ok(Scalar::Decimal(number(0)?.to_degrees())),
         "RADIANS" => Ok(Scalar::Decimal(number(0)?.to_radians())),
-        "SIN" => Ok(Scalar::Decimal(number(0)?.sin())),
-        "COS" => Ok(Scalar::Decimal(number(0)?.cos())),
-        "TAN" => Ok(Scalar::Decimal(number(0)?.tan())),
+        "SIN" => Ok(Scalar::Decimal(gridcraft_maths::sin(number(0)?))),
+        "COS" => Ok(Scalar::Decimal(gridcraft_maths::cos(number(0)?))),
+        "TAN" => Ok(Scalar::Decimal(gridcraft_maths::tan(number(0)?))),
         "FACT" => {
             let n = number(0)?;
             if !(0.0..=170.0).contains(&n) {

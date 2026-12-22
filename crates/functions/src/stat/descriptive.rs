@@ -301,7 +301,7 @@ pub(super) fn intercept(y: &[f64], x: &[f64]) -> R<f64> {
 }
 
 fn trunc_digits(r: f64, sig: f64) -> f64 {
-    let f = 10f64.powi(sig as i32);
+    let f = gridcraft_maths::powi(10f64, sig as i32);
     if !f.is_finite() {
         return r;
     }
@@ -458,8 +458,8 @@ pub(super) fn kurt(v: &[f64]) -> R<f64> {
     if s == 0.0 {
         return Err(CellError::Div0);
     }
-    let sum4: f64 = v.iter().map(|x| ((x - m) / s).powi(4)).sum();
-    Ok(n * (n + 1.0) / ((n - 1.0) * (n - 2.0) * (n - 3.0)) * sum4 - 3.0 * (n - 1.0).powi(2) / ((n - 2.0) * (n - 3.0)))
+    let sum4: f64 = v.iter().map(|x| gridcraft_maths::powi((x - m) / s, 4)).sum();
+    Ok(n * (n + 1.0) / ((n - 1.0) * (n - 2.0) * (n - 3.0)) * sum4 - 3.0 * gridcraft_maths::powi(n - 1.0, 2) / ((n - 2.0) * (n - 3.0)))
 }
 
 pub(super) fn skew(v: &[f64]) -> R<f64> {
@@ -472,7 +472,7 @@ pub(super) fn skew(v: &[f64]) -> R<f64> {
     if s == 0.0 {
         return Err(CellError::Div0);
     }
-    let sum3: f64 = v.iter().map(|x| ((x - m) / s).powi(3)).sum();
+    let sum3: f64 = v.iter().map(|x| gridcraft_maths::powi((x - m) / s, 3)).sum();
     Ok(n / ((n - 1.0) * (n - 2.0)) * sum3)
 }
 
@@ -482,14 +482,14 @@ pub(super) fn skew_p(v: &[f64]) -> R<f64> {
     if s == 0.0 {
         return Err(CellError::Div0);
     }
-    Ok(v.iter().map(|x| ((x - m) / s).powi(3)).sum::<f64>() / v.len() as f64)
+    Ok(v.iter().map(|x| gridcraft_maths::powi((x - m) / s, 3)).sum::<f64>() / v.len() as f64)
 }
 
 pub(super) fn geomean(v: &[f64]) -> R<f64> {
     if v.is_empty() || v.iter().any(|&x| x <= 0.0) {
         return Err(CellError::Num);
     }
-    Ok((v.iter().map(|x| x.ln()).sum::<f64>() / v.len() as f64).exp())
+    Ok(gridcraft_maths::exp(v.iter().map(|x| gridcraft_maths::ln(*x)).sum::<f64>() / v.len() as f64))
 }
 
 pub(super) fn harmean(v: &[f64]) -> R<f64> {

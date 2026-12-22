@@ -14,6 +14,9 @@
 //! foreground/background pairs are listed in `contrast_tests`, which holds them to WCAG 2 (4.5:1
 //! for text, 3:1 for glyphs) in both themes: a new token goes there too.
 
+// Drawing only, never reaches cell values: the platform maths library is fine here.
+#![allow(clippy::disallowed_methods)]
+
 use std::sync::Arc;
 
 #[cfg(not(target_arch = "wasm32"))]

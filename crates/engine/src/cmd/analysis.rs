@@ -430,7 +430,7 @@ fn kurtosis(x: &[f64]) -> Value {
         return div0();
     }
     let m = mean(x);
-    let s4: f64 = x.iter().map(|v| ((v - m) / sd).powi(4)).sum();
+    let s4: f64 = x.iter().map(|v| gridcraft_maths::powi((v - m) / sd, 4)).sum();
     Value::number(n * (n + 1.0) / ((n - 1.0) * (n - 2.0) * (n - 3.0)) * s4 - 3.0 * (n - 1.0) * (n - 1.0) / ((n - 2.0) * (n - 3.0)))
 }
 
@@ -442,7 +442,7 @@ fn skewness(x: &[f64]) -> Value {
         return div0();
     }
     let m = mean(x);
-    let s3: f64 = x.iter().map(|v| ((v - m) / sd).powi(3)).sum();
+    let s3: f64 = x.iter().map(|v| gridcraft_maths::powi((v - m) / sd, 3)).sum();
     Value::number(n / ((n - 1.0) * (n - 2.0)) * s3)
 }
 
@@ -826,7 +826,7 @@ fn forecast_grid(x: &[f64], f: &[Option<f64>], se_window: usize, p: &Json) -> Gr
     if flag(p, "standardErrors") {
         // A running sum of squared residuals over the last `se_window` points: O(n), not
         // O(n·window). A point without a forecast restarts it, so every window touching it is #N/A.
-        let sq = |j: usize| Some((x.get(j)? - (*f.get(j)?)?).powi(2));
+        let sq = |j: usize| Some(gridcraft_maths::powi(x.get(j)? - (*f.get(j)?)?, 2));
         let (mut acc, mut run) = (0.0, 0usize);
         for i in 0..f.len() {
             match sq(i) {
@@ -1005,7 +1005,7 @@ fn t_test(s: &Session, p: &Json, kind: &str) -> Result<Grid> {
         _ => {
             let (q1, q2) = (v1 / n1, v2 / n2);
             // Welch–Satterthwaite degrees of freedom, rounded to a whole number.
-            let df = ((q1 + q2).powi(2) / (q1 * q1 / (n1 - 1.0) + q2 * q2 / (n2 - 1.0))).round();
+            let df = (gridcraft_maths::powi(q1 + q2, 2) / (q1 * q1 / (n1 - 1.0) + q2 * q2 / (n2 - 1.0))).round();
             ((m1 - m2 - hmd) / (q1 + q2).sqrt(), df)
         }
     };
@@ -1154,11 +1154,14 @@ fn anova_two_factor_without(s: &Session, p: &Json) -> Result<Grid> {
     let grand = mean(&all);
     let row_means: Vec<f64> = data.iter().map(|r| mean(r)).collect();
     let col_means: Vec<f64> = cols.iter().map(|c| mean(c)).collect();
-    let ss_rows: f64 = row_means.iter().map(|m| b as f64 * (m - grand).powi(2)).sum();
-    let ss_cols: f64 = col_means.iter().map(|m| a as f64 * (m - grand).powi(2)).sum();
+    let ss_rows: f64 = row_means.iter().map(|m| b as f64 * gridcraft_maths::powi(m - grand, 2)).sum();
+    let ss_cols: f64 = col_means.iter().map(|m| a as f64 * gridcraft_maths::powi(m - grand, 2)).sum();
     // The residual of each observation after removing both main effects.
-    let ss_err: f64 =
-        data.iter().zip(&row_means).flat_map(|(r, rm)| r.iter().zip(&col_means).map(move |(x, cm)| (x - rm - cm + grand).powi(2))).sum();
+    let ss_err: f64 = data
+        .iter()
+        .zip(&row_means)
+        .flat_map(|(r, rm)| r.iter().zip(&col_means).map(move |(x, cm)| gridcraft_maths::powi(x - rm - cm + grand, 2)))
+        .sum();
     let (df_rows, df_cols) = ((a - 1) as f64, (b - 1) as f64);
     let df_err = df_rows * df_cols;
     let mut g = Grid::default();
@@ -1232,14 +1235,14 @@ fn anova_two_factor_with(s: &Session, p: &Json) -> Result<Grid> {
     let cols: Vec<Vec<f64>> = (0..b).map(|j| column(&data, j)).collect();
     let (sm, cm): (Vec<f64>, Vec<f64>) = (sample_all.iter().map(|x| mean(x)).collect(), cols.iter().map(|x| mean(x)).collect());
     let n = per as f64;
-    let ss_sample: f64 = sm.iter().map(|m| n * b as f64 * (m - grand).powi(2)).sum();
-    let ss_cols: f64 = cm.iter().map(|m| n * a as f64 * (m - grand).powi(2)).sum();
+    let ss_sample: f64 = sm.iter().map(|m| n * b as f64 * gridcraft_maths::powi(m - grand, 2)).sum();
+    let ss_cols: f64 = cm.iter().map(|m| n * a as f64 * gridcraft_maths::powi(m - grand, 2)).sum();
     let mut ss_inter = 0.0;
     let mut ss_within = 0.0;
     for (i, row) in cells.iter().enumerate() {
         for (j, cell) in row.iter().enumerate() {
             let (si, cj) = (sm.get(i).copied().unwrap_or(f64::NAN), cm.get(j).copied().unwrap_or(f64::NAN));
-            ss_inter += n * (mean(cell) - si - cj + grand).powi(2);
+            ss_inter += n * gridcraft_maths::powi(mean(cell) - si - cj + grand, 2);
             ss_within += ss(cell);
         }
     }
@@ -1356,7 +1359,7 @@ fn fft(a: &mut [(f64, f64)], inverse: bool) {
         for start in (0..n).step_by(len) {
             for k in 0..len / 2 {
                 // Each twiddle factor is computed directly, not by repeated multiplication.
-                let (wr, wi) = ((ang * k as f64).cos(), (ang * k as f64).sin());
+                let (wr, wi) = (gridcraft_maths::cos(ang * k as f64), gridcraft_maths::sin(ang * k as f64));
                 let (i, j) = (start + k, start + k + len / 2);
                 let (Some(&(ur, ui)), Some(&(xr, xi))) = (a.get(i), a.get(j)) else { continue };
                 let (vr, vi) = (xr * wr - xi * wi, xr * wi + xi * wr);
@@ -1474,7 +1477,7 @@ impl Rng {
     /// Standard normal by the Box–Muller transform.
     fn normal(&mut self) -> f64 {
         let (u1, u2) = (1.0 - self.uniform(), self.uniform());
-        (-2.0 * u1.ln()).sqrt() * (2.0 * std::f64::consts::PI * u2).cos()
+        (-2.0 * gridcraft_maths::ln(u1)).sqrt() * gridcraft_maths::cos(2.0 * std::f64::consts::PI * u2)
     }
 }
 
@@ -1973,7 +1976,7 @@ mod tests {
             let v = (i + 1).checked_sub(w).and_then(|s0| {
                 let mut acc = 0.0;
                 for j in s0..=i {
-                    acc += (x.get(j)? - (*f.get(j)?)?).powi(2);
+                    acc += gridcraft_maths::powi(x.get(j)? - (*f.get(j)?)?, 2);
                 }
                 Some((acc / w as f64).sqrt())
             });
@@ -2257,7 +2260,7 @@ mod tests {
         s.execute("data.analysisToolPak", json!({"tool": "fourierAnalysis", "range": "C2:C5", "inverse": true, "output": "E1"})).unwrap();
         assert_eq!(col(&s, "E", 1..=4), ["1", "2", "3", "4"].map(Value::text).to_vec());
         // cos(2πn/8) over eight points: N/2 = 4 at the first and last frequencies, 0 elsewhere.
-        let wave: Vec<Json> = (0..8).map(|k| json!([(std::f64::consts::PI * k as f64 / 4.0).cos()])).collect();
+        let wave: Vec<Json> = (0..8).map(|k| json!([gridcraft_maths::cos(std::f64::consts::PI * k as f64 / 4.0)])).collect();
         s.execute("range.setValues", json!({"range": "G1", "values": wave})).unwrap();
         s.execute("data.analysisToolPak", json!({"tool": "fourierAnalysis", "range": "G1:G8", "output": "H1"})).unwrap();
         assert_eq!(col(&s, "H", 1..=8), ["0", "4", "0", "0", "0", "0", "0", "4"].map(Value::text).to_vec());
@@ -2298,7 +2301,7 @@ mod tests {
         // 8·ε·log2(8)·Σ|x_n| ≈ 8 · 2.2e-16 · 3 · 8e6 ≈ 4.3e-8 zeroes noise of that size and keeps
         // 4e-7; a cutoff relative to the largest output (8e6 · 1e-13 = 8e-7) would zero the
         // harmonics.
-        let x = |k: usize| 1e6 + 1e-7 * (std::f64::consts::PI * k as f64 / 4.0).cos();
+        let x = |k: usize| 1e6 + 1e-7 * gridcraft_maths::cos(std::f64::consts::PI * k as f64 / 4.0);
         let wave: Vec<Json> = (0..8).map(|k| json!([x(k)])).collect();
         s.execute("range.setValues", json!({"range": "A1", "values": wave})).unwrap();
         s.execute("data.analysisToolPak", json!({"tool": "fourierAnalysis", "range": "A1:A8", "output": "C1"})).unwrap();
@@ -2327,7 +2330,7 @@ mod tests {
     }
     fn mean_var(x: &[f64]) -> (f64, f64) {
         let m = x.iter().sum::<f64>() / x.len() as f64;
-        (m, x.iter().map(|v| (v - m).powi(2)).sum::<f64>() / (x.len() - 1) as f64)
+        (m, x.iter().map(|v| gridcraft_maths::powi(v - m, 2)).sum::<f64>() / (x.len() - 1) as f64)
     }
 
     #[test]

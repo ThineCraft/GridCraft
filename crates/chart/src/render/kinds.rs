@@ -1,3 +1,6 @@
+// Drawing only, never reaches cell values: the platform maths library is fine here.
+#![allow(clippy::disallowed_methods)]
+
 use std::collections::HashMap;
 
 use super::frame::{Bx, CatAxis, ValAxis, frame, on, value_range};

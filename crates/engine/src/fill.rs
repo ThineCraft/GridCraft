@@ -409,7 +409,7 @@ impl Pattern {
         if nums.windows(2).all(|w| w.first() == w.last()) {
             return Some(Pattern::Copy);
         }
-        let logs: Vec<f64> = nums.iter().map(|y| (y * sign).ln()).collect();
+        let logs: Vec<f64> = nums.iter().map(|y| gridcraft_maths::ln(y * sign)).collect();
         let (first, last, step) = least_squares(&logs);
         Some(Pattern::Growth { last, first, step, sign })
     }
@@ -592,7 +592,7 @@ impl Pattern {
             }
             Pattern::Growth { last, first, step, sign: growth_sign } => {
                 let base = if forward { *last } else { *first };
-                Some(Value::number(round15(growth_sign * (base + step * (k * sign) as f64).exp())))
+                Some(Value::number(round15(growth_sign * gridcraft_maths::exp(base + step * (k * sign) as f64))))
             }
         }
     }
@@ -623,7 +623,7 @@ fn least_squares(nums: &[f64]) -> (f64, f64, f64) {
     let mut den = 0.0;
     for (i, y) in nums.iter().enumerate() {
         num += (i as f64 - mean_x) * (y * down - mean_y);
-        den += (i as f64 - mean_x).powi(2);
+        den += gridcraft_maths::powi(i as f64 - mean_x, 2);
     }
     let step = if den == 0.0 { 0.0 } else { num / den };
     ((mean_y - step * mean_x) * up, (mean_y + step * (n - 1.0 - mean_x)) * up, step * up)

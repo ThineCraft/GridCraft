@@ -35,51 +35,51 @@ fn evaluate(name: &str, ev: &Evaluator<'_>, args: &[BoundExpr], ctx: &mut Contex
     match name {
         "ACOS" => {
             let x = domain_number(&a, -1.0, 1.0)?;
-            Ok(Scalar::Decimal(x.acos()))
+            Ok(Scalar::Decimal(gridcraft_maths::acos(x)))
         }
         "ACOSH" => {
             let x = domain_number(&a, 1.0, f64::INFINITY)?;
-            Ok(Scalar::Decimal(x.acosh()))
+            Ok(Scalar::Decimal(gridcraft_maths::acosh(x)))
         }
         "ACOT" => {
             // Principal value in (0, pi), unlike ATAN's (-pi/2, pi/2).
             let x = finite(a.number(0)?, name)?;
-            Ok(Scalar::Decimal(std::f64::consts::FRAC_PI_2 - x.atan()))
+            Ok(Scalar::Decimal(std::f64::consts::FRAC_PI_2 - gridcraft_maths::atan(x)))
         }
         "ACOTH" => {
             let x = finite(a.number(0)?, name)?;
             if x.abs() <= 1.0 {
                 return Err(EvalError::new("ACOTH argument must have an absolute value greater than 1"));
             }
-            Ok(Scalar::Decimal(finite(0.5 * ((x + 1.0) / (x - 1.0)).ln(), name)?))
+            Ok(Scalar::Decimal(finite(0.5 * gridcraft_maths::ln((x + 1.0) / (x - 1.0)), name)?))
         }
         "ASIN" => {
             let x = domain_number(&a, -1.0, 1.0)?;
-            Ok(Scalar::Decimal(x.asin()))
+            Ok(Scalar::Decimal(gridcraft_maths::asin(x)))
         }
         "ASINH" => {
             let x = finite(a.number(0)?, name)?;
-            Ok(Scalar::Decimal(x.asinh()))
+            Ok(Scalar::Decimal(gridcraft_maths::asinh(x)))
         }
         "ATAN" => {
             let x = finite(a.number(0)?, name)?;
-            Ok(Scalar::Decimal(x.atan()))
+            Ok(Scalar::Decimal(gridcraft_maths::atan(x)))
         }
         "ATANH" => {
             let x = finite(a.number(0)?, name)?;
             if x <= -1.0 || x >= 1.0 {
                 return Err(EvalError::new("ATANH argument must be greater than -1 and less than 1"));
             }
-            Ok(Scalar::Decimal(x.atanh()))
+            Ok(Scalar::Decimal(gridcraft_maths::atanh(x)))
         }
         "CONVERT" => convert(&values),
         "COSH" => {
             let x = finite(a.number(0)?, name)?;
-            Ok(Scalar::Decimal(finite(x.cosh(), name)?))
+            Ok(Scalar::Decimal(finite(gridcraft_maths::cosh(x), name)?))
         }
         "COT" => {
             let x = finite(a.number(0)?, name)?;
-            let tangent = x.tan();
+            let tangent = gridcraft_maths::tan(x);
             if tangent == 0.0 {
                 return Err(EvalError::new("COT is undefined at multiples of pi"));
             }
@@ -87,7 +87,7 @@ fn evaluate(name: &str, ev: &Evaluator<'_>, args: &[BoundExpr], ctx: &mut Contex
         }
         "COTH" => {
             let x = finite(a.number(0)?, name)?;
-            let tangent = x.tanh();
+            let tangent = gridcraft_maths::tanh(x);
             if tangent == 0.0 {
                 return Err(EvalError::new("COTH is undefined at zero"));
             }
@@ -125,7 +125,7 @@ fn evaluate(name: &str, ev: &Evaluator<'_>, args: &[BoundExpr], ctx: &mut Contex
         }
         "SINH" => {
             let x = finite(a.number(0)?, name)?;
-            Ok(Scalar::Decimal(finite(x.sinh(), name)?))
+            Ok(Scalar::Decimal(finite(gridcraft_maths::sinh(x), name)?))
         }
         "SQRTPI" => {
             let x = finite(a.number(0)?, name)?;
@@ -136,7 +136,7 @@ fn evaluate(name: &str, ev: &Evaluator<'_>, args: &[BoundExpr], ctx: &mut Contex
         }
         "TANH" => {
             let x = finite(a.number(0)?, name)?;
-            Ok(Scalar::Decimal(x.tanh()))
+            Ok(Scalar::Decimal(gridcraft_maths::tanh(x)))
         }
         _ => Err(EvalError::new(format!("{name} is not a math function"))),
     }

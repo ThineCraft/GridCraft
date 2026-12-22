@@ -980,7 +980,7 @@ fn similarity_score(stats: &SimilarityStats, target: &[String], query: &[String]
         if term_frequency == 0 {
             continue;
         }
-        let inverse_frequency = (1.0 + (stats.document_count - matching_documents + 0.5) / (matching_documents + 0.5)).ln();
+        let inverse_frequency = gridcraft_maths::ln(1.0 + (stats.document_count - matching_documents + 0.5) / (matching_documents + 0.5));
         let denominator = term_frequency as f64 + k1 * (1.0 - b + b * document_length / stats.average_length);
         if denominator > 0.0 {
             score += inverse_frequency * (term_frequency as f64 * (k1 + 1.0)) / denominator;

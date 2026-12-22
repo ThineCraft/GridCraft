@@ -3026,6 +3026,7 @@ dependencies = [
  "gridcraft-core",
  "gridcraft-formula",
  "gridcraft-functions",
+ "gridcraft-maths",
  "gridcraft-model",
  "gridcraft-numfmt",
  "log",
@@ -3038,6 +3039,7 @@ dependencies = [
  "gridcraft-calc",
  "gridcraft-core",
  "gridcraft-formula",
+ "gridcraft-maths",
  "gridcraft-model",
  "gridcraft-numfmt",
  "serde",
@@ -3073,6 +3075,7 @@ name = "gridcraft-dax"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "gridcraft-maths",
  "js-sys",
  "serde",
  "serde_json",
@@ -3095,6 +3098,7 @@ dependencies = [
  "gridcraft-formula",
  "gridcraft-functions",
  "gridcraft-math",
+ "gridcraft-maths",
  "gridcraft-model",
  "gridcraft-numfmt",
  "gridcraft-pdf",
@@ -3127,6 +3131,7 @@ name = "gridcraft-functions"
 version = "0.20.0"
 dependencies = [
  "gridcraft-core",
+ "gridcraft-maths",
  "regex",
 ]
 
@@ -3138,6 +3143,13 @@ dependencies = [
  "ratex-layout",
  "ratex-parser",
  "ratex-types",
+]
+
+[[package]]
+name = "gridcraft-maths"
+version = "0.20.0"
+dependencies = [
+ "libm",
 ]
 
 [[package]]
@@ -3173,6 +3185,7 @@ name = "gridcraft-numfmt"
 version = "0.20.0"
 dependencies = [
  "gridcraft-core",
+ "gridcraft-maths",
 ]
 
 [[package]]

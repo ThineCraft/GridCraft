@@ -1,5 +1,8 @@
 //! Charts as inline SVG for Save as Web Page: the chart crate's drawing primitives, text included.
 
+// Drawing only, never reaches cell values: the platform maths library is fine here.
+#![allow(clippy::disallowed_methods)]
+
 use std::fmt::Write as _;
 
 use gridcraft_chart::{HAlign, Prim, Rgba, VAlign};

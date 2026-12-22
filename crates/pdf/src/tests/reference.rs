@@ -3,6 +3,9 @@
 //! and left `1 j` set after polylines), plus an interpreter that reduces a content stream to the
 //! effective graphics state of every painting operator.
 
+// Drawing only, never reaches cell values: the platform maths library is fine here.
+#![allow(clippy::disallowed_methods)]
+
 use super::super::*;
 
 fn old_rgb_op(c: Rgb, stroke: bool) -> String {

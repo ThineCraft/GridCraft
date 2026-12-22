@@ -13,6 +13,7 @@ repository = "https://github.com/storytold/gridcraft"
 [workspace.dependencies]
 # internal
 gridcraft-core = { path = "crates/core" }
+gridcraft-maths = { path = "crates/maths" }
 gridcraft-numfmt = { path = "crates/numfmt" }
 gridcraft-sandbox = { path = "crates/sandbox" }
 gridcraft-formula = { path = "crates/formula" }

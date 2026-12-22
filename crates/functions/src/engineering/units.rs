@@ -234,7 +234,7 @@ fn resolve(name: &str) -> Option<(&'static Unit, f64)> {
             && let Some(u) = find_unit(rest)
         {
             match u.pre {
-                Pre::Si(pow) => return Some((u, f.powi(pow))),
+                Pre::Si(pow) => return Some((u, gridcraft_maths::powi(*f, pow))),
                 Pre::Bin => return Some((u, *f)),
                 Pre::No => {}
             }

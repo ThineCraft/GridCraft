@@ -6,9 +6,9 @@
 //!   byte-for-byte, with each step's outcome, the entered digest used for room agreement,
 //!   the native computed diagnostic and the canonical walk.
 //! - `fixtures/coauthor-maths/native-maths.json`: a grid of maths and number-display formulas
-//!   over awkward inputs (the platform maths library differs: the C runtime natively, Rust's
-//!   libm port on wasm32). Every computed difference there must be listed, with its ULP
-//!   distance, in `fixtures/coauthor-maths/allowed-differences.json`; a new or vanished one fails.
+//!   over awkward inputs. Both sides compute with `gridcraft_maths` (`libm`), so the lists are
+//!   empty; any computed difference would have to be listed, with its ULP distance, in
+//!   `fixtures/coauthor-maths/allowed-differences.json`, and a new or vanished one fails.
 //!   The record also holds every formula cell's displayed text under each of
 //!   [`DISPLAY_FORMATS`], and every text that differs must be listed in
 //!   `fixtures/coauthor-maths/allowed-text-differences.json`, checked the same way. A 1-ULP
@@ -20,7 +20,7 @@
 
 #[path = "support/sequences.rs"]
 mod sequences;
-// The checkpoint run for `native_and_wasm_checkpoint_agree_on_entered_content`; the other room
+// The checkpoint run for `native_and_wasm_checkpoints_are_identical`; the other room
 // helpers are used by the native integration tests only.
 #[path = "support/live.rs"]
 #[allow(dead_code)]
@@ -541,9 +541,9 @@ fn cross_platform_agreement_uses_entered_digest() {
 /// x86_64 Windows: the base Bob writes while his change waits, and the head.
 const CHECKPOINT_BASE_ENTERED: &str = "d0437e6485acce2750525cb868f13dc628dcbd158d9c729b45dfb71b74f1a1a7";
 const CHECKPOINT_HEAD_ENTERED: &str = "f4d640402b7373eb7f570b69377e574731af5a0efe54bc1ab9a0a3ae1342fc2d";
-/// The head checkpoint's SHA-256 on x86_64 Windows. Diagnostic only: the bytes carry computed
-/// values, which may differ across platforms (see `docs/coauthor-determinism.md`).
-const CHECKPOINT_HEAD_SHA256_NATIVE: &str = "8c464a91dad58f948a05118aa99ecbc961c5b66e3a0f4f262e77576f0d3175c0";
+/// The head checkpoint's SHA-256, recorded on x86_64 Windows. The bytes carry computed values,
+/// which every platform computes with the same maths library (see `docs/coauthor-determinism.md`).
+const CHECKPOINT_HEAD_SHA256_NATIVE: &str = "f515136d24a1c7530e240b11af8b44c369538677f9855996c215d6c88824bc55";
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().map(|byte| format!("{byte:02x}")).collect()
@@ -552,10 +552,11 @@ fn hex(bytes: &[u8]) -> String {
 /// The same room run natively and under wasm32: a checkpoint written while a change waits, a
 /// late joiner loading it with its identity data, further structural and content changes, and
 /// head checkpoints from a straight-through and a checkpoint-loaded writer. Entered content
-/// agrees with the native record at the base and the head; the bytes' hash is reported only.
+/// agrees with the native record at the base and the head, and the head checkpoint's bytes are
+/// the same on every platform.
 #[cfg_attr(not(target_arch = "wasm32"), test)]
 #[cfg_attr(target_arch = "wasm32", wasm_bindgen_test::wasm_bindgen_test)]
-fn native_and_wasm_checkpoint_agree_on_entered_content() {
+fn native_and_wasm_checkpoints_are_identical() {
     let run = live::checkpoint_run();
     assert_eq!(run.late.entered, run.straight.entered, "checkpoint plus suffix agrees with straight through on this platform");
     let diagnostic = format!(
@@ -570,6 +571,7 @@ fn native_and_wasm_checkpoint_agree_on_entered_content() {
     eprintln!("{diagnostic}");
     assert_eq!(hex(&run.base.entered), CHECKPOINT_BASE_ENTERED, "the base's entered content differs from the native record");
     assert_eq!(hex(&run.straight.entered), CHECKPOINT_HEAD_ENTERED, "the head's entered content differs from the native record");
+    assert_eq!(hex(&run.straight.sha256), CHECKPOINT_HEAD_SHA256_NATIVE, "the head checkpoint's bytes differ from the native record");
 }
 
 /// The embedded list must name every sequence in the fixtures folder, so a fixture added there
