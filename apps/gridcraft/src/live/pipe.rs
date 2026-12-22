@@ -12,7 +12,7 @@
 //! written anywhere: [`Secret`] has no `Display` and its `Debug` hides it.
 
 use std::fmt;
-use std::io::{BufRead, Write};
+use std::io::Write as _;
 use std::time::Duration;
 
 use serde_json::{Value as Json, json};
@@ -58,24 +58,32 @@ impl fmt::Debug for Secret {
 /// URL origin without a trailing slash and the library and item are the sync API's ids.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Address {
-    /// `https://host[:port]` (or `http://` for a local server).
+    /// `https://host[:port]` (or `http://` for a server on this computer), as the launch wrote it.
     pub server: String,
+    /// The server's origin with the scheme and host in lower case, for comparisons.
+    origin: String,
     pub library: String,
     pub item: String,
 }
 
 impl Address {
-    /// The address in a launch's `--sharecraft`, or `None` for anything else.
+    /// The address in a launch's `--sharecraft`, or `None` for anything else. Plain `http` is
+    /// taken only for `localhost`, `127.0.0.1` and `[::1]`.
     pub fn parse(text: &str) -> Option<Self> {
         let mut parts = text.rsplitn(3, '/');
         let item = parts.next()?;
         let library = parts.next()?;
         let server = parts.next()?;
         let id = |id: &str| !id.is_empty() && id.len() <= MAX_ID_CHARS && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-        if !id(item) || !id(library) || origin_of(server).as_deref() != Some(server) {
+        let origin = origin_of(server)?;
+        if !id(item) || !id(library) || !origin.eq_ignore_ascii_case(server) {
             return None;
         }
-        Some(Self { server: server.to_string(), library: library.to_string(), item: item.to_string() })
+        let plain = origin.strip_prefix("http://");
+        if plain.is_some_and(|authority| !is_this_computer(authority)) || !(plain.is_some() || origin.starts_with("https://")) {
+            return None;
+        }
+        Some(Self { server: server.to_string(), origin, library: library.to_string(), item: item.to_string() })
     }
 
     /// The address as DriveCraft takes it.
@@ -85,28 +93,38 @@ impl Address {
 
     /// The origin the room's socket must be on: `wss://` for `https://`, `ws://` for `http://`.
     fn socket_origin(&self) -> Option<String> {
-        if let Some(rest) = self.server.strip_prefix("https://") {
+        if let Some(rest) = self.origin.strip_prefix("https://") {
             Some(format!("wss://{rest}"))
         } else {
-            self.server.strip_prefix("http://").map(|rest| format!("ws://{rest}"))
+            self.origin.strip_prefix("http://").map(|rest| format!("ws://{rest}"))
         }
     }
 }
 
-/// The origin of `url` (`scheme://host[:port]`, lower-case scheme and host as written), when it is
-/// an `http`, `https`, `ws` or `wss` URL whose authority has no user part. `None` otherwise.
+/// Whether an authority (`host[:port]`) names this computer.
+fn is_this_computer(authority: &str) -> bool {
+    let host = if authority.starts_with('[') {
+        authority.split_inclusive(']').next().unwrap_or(authority)
+    } else {
+        authority.split(':').next().unwrap_or(authority)
+    };
+    matches!(host, "localhost" | "127.0.0.1" | "[::1]")
+}
+
+/// The origin of `url` (`scheme://host[:port]`, scheme and host in lower case), when it is an
+/// `http`, `https`, `ws` or `wss` URL whose authority has no user part. `None` otherwise.
 pub fn origin_of(url: &str) -> Option<String> {
     let (scheme, rest) = url.split_once("://")?;
-    if !matches!(scheme, "http" | "https" | "ws" | "wss") {
+    let scheme = scheme.to_ascii_lowercase();
+    if !matches!(scheme.as_str(), "http" | "https" | "ws" | "wss") {
         return None;
     }
     let authority = rest.split(['/', '?', '#']).next()?;
     let host_ok = !authority.is_empty()
         && authority.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | ':' | '[' | ']'))
         && !authority.starts_with(':');
-    host_ok.then(|| format!("{scheme}://{authority}"))
+    host_ok.then(|| format!("{scheme}://{}", authority.to_ascii_lowercase()))
 }
-
 /// Whether `url` is on `origin` exactly and names a path under it.
 fn on_origin(url: &str, origin: &str) -> bool {
     origin_of(url).as_deref() == Some(origin) && url.as_bytes().get(origin.len()) == Some(&b'/')
@@ -175,7 +193,7 @@ pub fn parse_answer(line: &str, address: &Address) -> Result<RoomPass, PassError
     let checkpoint_url = text("checkpoint_url", MAX_URL_CHARS).ok_or(PassError::Other)?;
     let can_edit = ok.get("can_edit").and_then(Json::as_bool).ok_or(PassError::Other)?;
     let socket_origin = address.socket_origin().ok_or(PassError::WrongOrigin)?;
-    if !on_origin(&room_url, &socket_origin) || !on_origin(&base_url, &address.server) || !on_origin(&checkpoint_url, &address.server) {
+    if !on_origin(&room_url, &socket_origin) || !on_origin(&base_url, &address.origin) || !on_origin(&checkpoint_url, &address.origin) {
         return Err(PassError::WrongOrigin);
     }
     let pass = RoomPass { pass: Secret(pass), room_url, base_url, checkpoint_url, can_edit };
@@ -196,28 +214,107 @@ pub trait PassSource: Send {
     fn room_pass(&mut self, address: &Address) -> Result<RoomPass, PassError>;
 }
 
-/// The open pipe to DriveCraft.
+/// How long a renewal may wait for DriveCraft's answer.
+pub const ANSWER_WAIT: Duration = Duration::from_secs(10);
+/// How often an unanswered pipe is looked at again.
+const POLL: Duration = Duration::from_millis(20);
+
+/// The pipe's two directions: DriveCraft's pipe, or a stand-in in tests. `read` never blocks: it
+/// returns `Ok(0)` when nothing has arrived yet (a closed pipe reads the same, and is found out
+/// by the answer's deadline).
+pub trait Channel: Send {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize>;
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize>;
+}
+
+/// The open pipe to DriveCraft. A request that is not answered by its deadline breaks it: the
+/// pipe is never used again, and dropping it releases the hold.
 pub struct PipeClient {
-    reader: std::io::BufReader<std::fs::File>,
-    writer: std::fs::File,
+    channel: Box<dyn Channel>,
+    /// When the first answer must have come (the join's limit); later ones get [`ANSWER_WAIT`].
+    first_deadline: Option<std::time::Instant>,
+    broken: bool,
+}
+
+impl PipeClient {
+    pub fn new(channel: Box<dyn Channel>, first_deadline: Option<std::time::Instant>) -> Self {
+        Self { channel, first_deadline, broken: false }
+    }
+
+    fn exchange(&mut self, request: &[u8], deadline: std::time::Instant) -> Result<String, PassError> {
+        let mut sent = 0;
+        while sent < request.len() {
+            match self.channel.write(&request[sent..]) {
+                Ok(0) => {}
+                Ok(n) => sent += n,
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(_) => return Err(PassError::Pipe),
+            }
+            if sent < request.len() {
+                if super::now() >= deadline {
+                    return Err(PassError::Pipe);
+                }
+                std::thread::sleep(POLL);
+            }
+        }
+        let mut answer = Vec::new();
+        let mut buf = [0_u8; 4096];
+        loop {
+            match self.channel.read(&mut buf) {
+                Ok(0) => {}
+                Ok(n) => {
+                    answer.extend_from_slice(&buf[..n]);
+                    if let Some(end) = answer.iter().position(|&b| b == b'\n') {
+                        // One answer per request: anything after the line is not ours.
+                        answer.truncate(end + 1);
+                        return String::from_utf8(answer).map_err(|_| PassError::Other);
+                    }
+                    if answer.len() as u64 > MAX_ANSWER_BYTES {
+                        return Err(PassError::Pipe);
+                    }
+                    continue;
+                }
+                Err(error) if error.kind() == std::io::ErrorKind::WouldBlock => {}
+                Err(_) => return Err(PassError::Pipe),
+            }
+            if super::now() >= deadline {
+                return Err(PassError::Pipe);
+            }
+            std::thread::sleep(POLL);
+        }
+    }
 }
 
 impl PassSource for PipeClient {
     fn room_pass(&mut self, address: &Address) -> Result<RoomPass, PassError> {
-        self.writer.write_all(request(address).as_bytes()).map_err(|_| PassError::Pipe)?;
-        self.writer.flush().map_err(|_| PassError::Pipe)?;
-        let mut line = String::new();
-        let read = std::io::Read::take(&mut self.reader, MAX_ANSWER_BYTES).read_line(&mut line).map_err(|_| PassError::Pipe)?;
-        if read == 0 || !line.ends_with('\n') {
+        if self.broken {
             return Err(PassError::Pipe);
         }
-        parse_answer(&line, address)
+        let deadline = self.first_deadline.take().unwrap_or_else(|| super::now() + ANSWER_WAIT);
+        match self.exchange(request(address).as_bytes(), deadline) {
+            Ok(line) => parse_answer(&line, address),
+            Err(error) => {
+                log::info!("live: DriveCraft did not answer on its pipe in time; the pipe is closed");
+                self.broken = true;
+                Err(error)
+            }
+        }
     }
 }
 
 /// The pipe's name for this Windows user.
 pub fn pipe_name(user: &str) -> String {
     format!(r"\\.\pipe\io.thinecraft.drivecraft.{user}")
+}
+
+/// The user part of the pipe's name, from the same source as DriveCraft's: `USERNAME`, or the
+/// account's name when that is unset.
+#[cfg(windows)]
+pub fn pipe_user() -> Option<String> {
+    match std::env::var("USERNAME") {
+        Ok(user) if !user.is_empty() => Some(user),
+        _ => winsafe::GetUserName().ok(),
+    }
 }
 
 /// Why the pipe could not be opened.
@@ -239,35 +336,62 @@ pub fn drivecraft_command(exe: &std::path::Path) -> Option<std::process::Command
     Some(command)
 }
 
-/// Opens DriveCraft's pipe, starting DriveCraft (once) when it is not there, and waits up to
-/// `timeout` for it. The server must run as this user before the client is handed out.
 #[cfg(windows)]
-pub fn connect_drivecraft(timeout: Duration) -> Result<PipeClient, PipeError> {
-    let user = winsafe::GetUserName().map_err(|_| PipeError::Unavailable)?;
-    let name = pipe_name(&user);
+type WinPipe = interprocess::os::windows::named_pipe::DuplexPipeStream<interprocess::os::windows::named_pipe::pipe_mode::Bytes>;
+
+/// DriveCraft's pipe in non-blocking mode.
+#[cfg(windows)]
+struct WinChannel(WinPipe);
+
+#[cfg(windows)]
+impl Channel for WinChannel {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        (&self.0).write(bytes)
+    }
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        std::io::Read::read(&mut &self.0, buf)
+    }
+}
+
+/// Opens the pipe `name` for overlapped I/O, with the server allowed to identify this client but
+/// not to act as it, and refuses it unless its server runs as this user. Nothing is sent before.
+#[cfg(windows)]
+fn open_pipe(name: &str, owner_is_me: impl Fn(u32) -> std::io::Result<bool>) -> Result<Option<WinPipe>, PipeError> {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    /// `FILE_FLAG_OVERLAPPED`: the pipe library reads and writes overlapped.
+    const OVERLAPPED: u32 = 0x4000_0000;
+    /// `SECURITY_IDENTIFICATION` (std adds `SECURITY_SQOS_PRESENT`).
+    const IDENTIFICATION: u32 = 0x0001_0000;
+    let Ok(file) = std::fs::OpenOptions::new().read(true).write(true).custom_flags(OVERLAPPED).security_qos_flags(IDENTIFICATION).open(name) else {
+        return Ok(None);
+    };
+    let pipe = WinPipe::try_from(std::os::windows::io::OwnedHandle::from(file)).map_err(|_| PipeError::WrongOwner)?;
+    check_server(&pipe, owner_is_me)?;
+    Ok(Some(pipe))
+}
+
+/// Opens DriveCraft's pipe, starting DriveCraft (once) when it is not there, and waits up to
+/// `timeout` for it. The server must run as this user before the client is handed out. The first
+/// answer must come by `first_deadline`.
+#[cfg(windows)]
+pub fn connect_drivecraft(timeout: Duration, first_deadline: std::time::Instant) -> Result<PipeClient, PipeError> {
+    let name = pipe_name(&pipe_user().ok_or(PipeError::Unavailable)?);
     let start = super::now();
     let mut started = false;
     loop {
-        match std::fs::OpenOptions::new().read(true).write(true).open(&name) {
-            Ok(file) => {
-                check_server(&file, same_user)?;
-                let writer = file.try_clone().map_err(|_| PipeError::NotRunning)?;
-                return Ok(PipeClient { reader: std::io::BufReader::new(file), writer });
-            }
-            Err(error) => {
-                if !started {
-                    started = true;
-                    match std::env::current_exe().ok().as_deref().and_then(drivecraft_command) {
-                        Some(mut command) => {
-                            if let Err(error) = command.spawn() {
-                                log::info!("live: DriveCraft could not be started ({})", error.kind());
-                            }
-                        }
-                        None => log::info!("live: no folder to start DriveCraft from"),
+        if let Some(pipe) = open_pipe(&name, same_user)? {
+            pipe.set_nonblocking(true).map_err(|_| PipeError::NotRunning)?;
+            return Ok(PipeClient::new(Box::new(WinChannel(pipe)), Some(first_deadline)));
+        }
+        if !started {
+            started = true;
+            match std::env::current_exe().ok().as_deref().and_then(drivecraft_command) {
+                Some(mut command) => {
+                    if let Err(error) = command.spawn() {
+                        log::info!("live: DriveCraft could not be started ({})", error.kind());
                     }
-                } else {
-                    log::debug!("live: DriveCraft's pipe is not there yet ({})", error.kind());
                 }
+                None => log::info!("live: no folder to start DriveCraft from"),
             }
         }
         if start.elapsed() >= timeout {
@@ -278,20 +402,14 @@ pub fn connect_drivecraft(timeout: Duration) -> Result<PipeClient, PipeError> {
 }
 
 #[cfg(not(windows))]
-pub fn connect_drivecraft(_timeout: Duration) -> Result<PipeClient, PipeError> {
+pub fn connect_drivecraft(_timeout: Duration, _first_deadline: std::time::Instant) -> Result<PipeClient, PipeError> {
     Err(PipeError::Unavailable)
 }
 
 /// Refuses a pipe whose server process is not this user's: `owner_is_me` answers for the server's
 /// process id.
 #[cfg(windows)]
-pub fn check_server(file: &std::fs::File, owner_is_me: impl Fn(u32) -> std::io::Result<bool>) -> Result<(), PipeError> {
-    let handle = std::os::windows::io::OwnedHandle::from(file.try_clone().map_err(|_| PipeError::WrongOwner)?);
-    let pipe = interprocess::os::windows::named_pipe::PipeStream::<
-        interprocess::os::windows::named_pipe::pipe_mode::Bytes,
-        interprocess::os::windows::named_pipe::pipe_mode::Bytes,
-    >::try_from(handle)
-    .map_err(|_| PipeError::WrongOwner)?;
+fn check_server(pipe: &WinPipe, owner_is_me: impl Fn(u32) -> std::io::Result<bool>) -> Result<(), PipeError> {
     let pid = pipe.server_process_id().map_err(|_| PipeError::WrongOwner)?;
     match owner_is_me(pid) {
         Ok(true) => Ok(()),
@@ -301,7 +419,6 @@ pub fn check_server(file: &std::fs::File, owner_is_me: impl Fn(u32) -> std::io::
         }
     }
 }
-
 /// Whether process `pid` runs as the same Windows user as this one.
 #[cfg(windows)]
 pub fn same_user(pid: u32) -> std::io::Result<bool> {
@@ -347,9 +464,23 @@ mod tests {
             "ftp://h/a/b",
             "https://h/a/../b",
             "https://h/a/",
+            "http://share.example.com/a/b",
+            "http://localhost.example.com/a/b",
+            "ws://localhost/a/b",
         ] {
             assert_eq!(Address::parse(bad), None, "{bad}");
         }
+        // Plain http only on this computer.
+        for local in ["http://localhost:8080/a/b", "http://127.0.0.1/a/b", "http://[::1]:3000/a/b"] {
+            assert!(Address::parse(local).is_some(), "{local}");
+        }
+        // Scheme and host compare without case; DriveCraft is given the address as written.
+        let mixed = Address::parse("HTTPS://Share.Example.COM/lib-1/item_2").unwrap();
+        assert_eq!(mixed.text(), "HTTPS://Share.Example.COM/lib-1/item_2");
+        let answer = serde_json::json!({"ok":{"pass":"rp_1","room_url":"wss://share.example.com/ws/docs/d1",
+            "base_url":"https://SHARE.example.com/api/docs/d1/live-base","checkpoint_url":"https://share.example.com/api/docs/d1/live-checkpoint",
+            "expires_at":"2026-12-22T00:00:00Z","can_edit":true}});
+        assert!(parse_answer(&answer.to_string(), &mixed).is_ok());
     }
 
     #[test]
@@ -411,8 +542,7 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn pipe_server_of_another_user_is_refused() {
-        use std::io::{BufRead as _, Write as _};
-
+        use std::io::BufRead as _;
         // A pipe this process serves; the owner check is told it belongs to someone else.
         let name = format!(r"\\.\pipe\gridcraft-live-test-{}", std::process::id());
         let listener = interprocess::os::windows::named_pipe::PipeListenerOptions::new()
@@ -420,19 +550,72 @@ mod tests {
             .create_duplex::<interprocess::os::windows::named_pipe::pipe_mode::Bytes>()
             .unwrap();
         let server = std::thread::spawn(move || {
-            // The first line it hears; the test writes a marker after the checks.
-            let mut got = String::new();
-            let _ = std::io::BufReader::new(listener.accept().unwrap()).read_line(&mut got);
-            got
+            // The first line each connection sends; the test writes a marker on the accepted one.
+            (0..3)
+                .map(|_| {
+                    let mut got = String::new();
+                    let _ = std::io::BufReader::new(listener.accept().unwrap()).read_line(&mut got);
+                    got
+                })
+                .collect::<Vec<_>>()
         });
-        let file = std::fs::OpenOptions::new().read(true).write(true).open(&name).unwrap();
-        assert_eq!(check_server(&file, |_| Ok(false)), Err(PipeError::WrongOwner));
-        assert_eq!(check_server(&file, |_| Err(std::io::Error::other("unreadable"))), Err(PipeError::WrongOwner));
+        let open = |owner: &dyn Fn(u32) -> std::io::Result<bool>| {
+            for _ in 0..200 {
+                match open_pipe(&name, owner) {
+                    Ok(None) => std::thread::sleep(Duration::from_millis(10)),
+                    other => return other,
+                }
+            }
+            panic!("the test pipe never opened");
+        };
+        assert_eq!(open(&|_| Ok(false)).err(), Some(PipeError::WrongOwner));
+        assert_eq!(open(&|_| Err(std::io::Error::other("unreadable"))).err(), Some(PipeError::WrongOwner));
         // The real check: this process's own pipe is served by this user.
-        assert_eq!(check_server(&file, same_user), Ok(()));
-        (&file).write_all(b"marker\n").unwrap();
-        assert_eq!(server.join().unwrap(), "marker\n", "nothing is sent to a pipe before its owner is checked");
+        let pipe = open(&same_user).unwrap().unwrap();
+        (&pipe).write_all(b"marker\n").unwrap();
+        drop(pipe);
+        assert_eq!(server.join().unwrap(), ["", "", "marker\n"], "nothing is sent to a pipe before its owner is checked");
         // The System process is never this user's.
         assert!(!same_user(4).unwrap_or(false));
+    }
+
+    /// A stand-in pipe: what DriveCraft has sent so far, and whether it ever answers.
+    struct Scripted {
+        answer: Vec<u8>,
+        heard: usize,
+    }
+
+    impl Channel for Scripted {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            self.heard += 1;
+            Ok(bytes.len())
+        }
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            // A byte at a time, as a slow pipe might.
+            match self.answer.first() {
+                Some(&byte) if !buf.is_empty() => {
+                    buf[0] = byte;
+                    self.answer.remove(0);
+                    Ok(1)
+                }
+                _ => Ok(0),
+            }
+        }
+    }
+
+    #[test]
+    fn an_unanswered_request_breaks_the_pipe_by_its_deadline() {
+        let a = Address::parse("https://share.example.com/lib-1/item-1").unwrap();
+        let silent = Scripted { answer: Vec::new(), heard: 0 };
+        let mut client = PipeClient::new(Box::new(silent), Some(super::super::now() + Duration::from_millis(100)));
+        let asked = super::super::now();
+        assert_eq!(client.room_pass(&a).err(), Some(PassError::Pipe));
+        assert!(asked.elapsed() < Duration::from_secs(5), "the wait ends at the deadline");
+        assert_eq!(client.room_pass(&a).err(), Some(PassError::Pipe), "a pipe that missed its deadline is not used again");
+
+        let answer = format!("{}\n", serde_json::json!({"error":{"reason":"not_live","detail":""}}));
+        let slow = Scripted { answer: answer.into_bytes(), heard: 0 };
+        let mut client = PipeClient::new(Box::new(slow), Some(super::super::now() + Duration::from_secs(5)));
+        assert_eq!(client.room_pass(&a).err(), Some(PassError::NotLive), "an answer in pieces is read whole");
     }
 }

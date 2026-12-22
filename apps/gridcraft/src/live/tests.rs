@@ -89,7 +89,8 @@ enum Join {
     Answer,
     Silent,
     Mismatch,
-    CloseSilently,
+    /// Closes cleanly without a frame on the first join, then answers.
+    CloseOnceSilently,
 }
 
 /// The stand-in room: what it sends (`None` closes), what it heard, and the passes it was given.
@@ -136,7 +137,10 @@ impl Conn for FakeConn {
                         room.incoming.push_back(Some(r#"{"type":"engine_mismatch","room_engine":"older"}"#.to_string()));
                         room.incoming.push_back(None);
                     }
-                    Join::CloseSilently => room.incoming.push_back(None),
+                    Join::CloseOnceSilently => {
+                        room.join = Join::Answer;
+                        room.incoming.push_back(None);
+                    }
                 }
             }
             Some("entry") => {
@@ -157,7 +161,7 @@ impl Conn for FakeConn {
         let next = self.room.lock().unwrap().incoming.pop_front();
         match next {
             Some(Some(frame)) => Recv::Frame(frame),
-            Some(None) => Recv::Closed,
+            Some(None) => Recv::Closed { clean: true },
             None => {
                 std::thread::sleep(Duration::from_millis(5));
                 Recv::Idle
@@ -237,6 +241,30 @@ fn harness(refuse: Option<PassError>, join: Join) -> Harness {
 }
 
 fn harness_with(refuse: Option<PassError>, join: Join, transfer: FakeTransfer) -> Harness {
+    harness_full(refuse, join, transfer, false)
+}
+
+/// DriveCraft's pipe that opens but never answers; dropping it sets `released`.
+struct SilentChannel(Arc<AtomicBool>);
+
+impl super::pipe::Channel for SilentChannel {
+    fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+        Ok(bytes.len())
+    }
+    fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> {
+        Ok(0)
+    }
+}
+
+impl Drop for SilentChannel {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::SeqCst);
+    }
+}
+
+/// `silent_pipe`: DriveCraft opens its pipe but never answers (its first answer is due in 300 ms,
+/// standing in for the join's limit).
+fn harness_full(refuse: Option<PassError>, join: Join, transfer: FakeTransfer, silent_pipe: bool) -> Harness {
     captured();
     let mut session = Session::new();
     session.new_workbook();
@@ -249,7 +277,16 @@ fn harness_with(refuse: Option<PassError>, join: Join, transfer: FakeTransfer) -
     let dial_room = Arc::clone(&room);
     let transfer = Arc::new(transfer);
     let parts = Parts {
-        connect_pipe: Box::new(move || Ok(Box::new(pipe) as Box<dyn PassSource>)),
+        connect_pipe: Box::new(move || {
+            if silent_pipe {
+                let released = Arc::clone(&pipe.released);
+                drop(pipe);
+                released.store(false, Ordering::SeqCst);
+                let channel = Box::new(SilentChannel(released));
+                return Ok(Box::new(super::pipe::PipeClient::new(channel, Some(now() + Duration::from_millis(300)))) as Box<dyn PassSource>);
+            }
+            Ok(Box::new(pipe) as Box<dyn PassSource>)
+        }),
         dial: Box::new(move |pass: &RoomPass| -> Result<Box<dyn Conn>, DialError> {
             let mut room = dial_room.lock().unwrap();
             room.dials += 1;
@@ -389,8 +426,8 @@ fn socket_drop_shows_retrying_and_renews_pass() {
 
 #[test]
 fn engine_mismatch_shows_version_text_and_stops() {
-    for join in [Join::Mismatch, Join::CloseSilently] {
-        let mut h = harness(None, join);
+    {
+        let mut h = harness(None, Join::Mismatch);
         h.until("the version text", |h| h.host.state() == LiveState::WrongVersion);
         assert_eq!(h.host.strip().text, strip::WRONG_VERSION);
         h.until("released", |h| h.released.load(Ordering::SeqCst));
@@ -481,4 +518,24 @@ fn sync_off_turns_the_file_not_live_and_releases_the_pipe() {
         std::thread::sleep(Duration::from_millis(10));
     }
     panic!("never unlocked");
+}
+
+#[test]
+fn drivecraft_that_never_answers_unlocks_after_the_join_limit() {
+    let mut h = harness_full(None, Join::Answer, FakeTransfer::default(), true);
+    h.host.join_limit = Duration::from_millis(400);
+    h.until("the pipe given up", |h| h.released.load(Ordering::SeqCst));
+    h.until("editable", |h| h.host.mode() == Mode::Local);
+    assert_eq!(h.host.state(), LiveState::NotLive);
+    assert_eq!(h.host.strip().text, strip::NOT_LIVE);
+    assert!(h.edit("mine").is_ok(), "the file opens on its own");
+    assert_eq!(h.room.lock().unwrap().dials, 0, "no room is joined without a pass");
+}
+
+#[test]
+fn one_silent_close_after_join_retries() {
+    let mut h = harness(None, Join::CloseOnceSilently);
+    h.until("live after the second socket", live);
+    assert_eq!(h.room.lock().unwrap().dials, 2, "the close was retried, not taken as another version");
+    assert!(!h.released.load(Ordering::SeqCst), "the hold is kept");
 }

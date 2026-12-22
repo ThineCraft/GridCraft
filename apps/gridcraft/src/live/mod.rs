@@ -157,7 +157,11 @@ impl Parts {
             None => Arc::new(NoNotes),
         };
         Self {
-            connect_pipe: Box::new(|| pipe::connect_drivecraft(PIPE_WAIT).map(|client| Box::new(client) as Box<dyn pipe::PassSource>)),
+            connect_pipe: Box::new(|| {
+                // The first answer must come while the window still waits to join.
+                let first_answer_by = now() + JOIN_LIMIT.saturating_sub(Duration::from_secs(1));
+                pipe::connect_drivecraft(PIPE_WAIT, first_answer_by).map(|client| Box::new(client) as Box<dyn pipe::PassSource>)
+            }),
             dial: Box::new(socket::dial),
             transfer: Arc::new(transfer::Https::new()),
             notes,
@@ -168,6 +172,8 @@ impl Parts {
 impl LiveHost {
     /// Starts joining `address`'s room for the file at `path`.
     pub fn start(ctx: egui::Context, address: Address, path: &std::path::Path, parts: Parts) -> std::io::Result<Self> {
+        // The join limit is checked on a frame: one is due when it passes, whatever else happens.
+        ctx.request_repaint_after(JOIN_LIMIT);
         let wake: socket::Wake = Arc::new(move || ctx.request_repaint());
         let worker = socket::spawn(address, parts.connect_pipe, parts.dial, parts.transfer, wake)?;
         let core = LiveCore::with_flag(parts.notes, Rc::default());

@@ -132,7 +132,13 @@ pub struct Https {
 
 impl Https {
     pub fn new() -> Self {
-        let agent = ureq::Agent::config_builder().timeout_global(Some(TIMEOUT)).http_status_as_error(false).max_redirects(0).build().into();
+        // The operating system's verifier, as the room's socket uses, with ring as the provider.
+        let tls = ureq::tls::TlsConfig::builder()
+            .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+            .unversioned_rustls_crypto_provider(std::sync::Arc::new(rustls::crypto::ring::default_provider()))
+            .build();
+        let agent =
+            ureq::Agent::config_builder().tls_config(tls).timeout_global(Some(TIMEOUT)).http_status_as_error(false).max_redirects(0).build().into();
         Self { agent }
     }
 }

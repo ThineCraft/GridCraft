@@ -37,6 +37,9 @@ const MAX_REFUSALS: u32 = 5;
 const RENEW_AFTER: Duration = Duration::from_secs(4 * 60);
 /// How long the socket waits for a frame before the thread looks at its commands again.
 const READ_WAIT: Duration = Duration::from_millis(50);
+/// The refusal a room's close right after the join counts as (an older server refusing a join that
+/// names an engine closes that way).
+const CLOSED_AFTER_JOIN: &str = "closed_after_join";
 /// How long connecting and the upgrade may take.
 const CONNECT_WAIT: Duration = Duration::from_secs(10);
 
@@ -51,7 +54,11 @@ pub trait Conn: Send {
 pub enum Recv {
     Frame(String),
     Idle,
-    Closed,
+    /// The socket closed: `clean` when the room sent a close frame, not when the connection
+    /// failed or was reset.
+    Closed {
+        clean: bool,
+    },
 }
 
 /// Why a socket did not open.
@@ -59,6 +66,8 @@ pub enum Recv {
 pub enum DialError {
     /// The server answered the upgrade with this status.
     Refused(u16),
+    /// `403 sync_off` on the upgrade: desktop sync was turned off.
+    SyncOff,
     Network,
 }
 
@@ -289,6 +298,10 @@ impl Thread {
         };
         let mut last_tick = super::now();
         loop {
+            // A pipe that broke (DriveCraft stopped answering) has released the hold.
+            if link.pipe.is_none() {
+                return self.finish(Some(&mut link), Some(End::NoPass(PassError::Pipe)), false);
+            }
             // Commands first; with no socket, wait for one a little.
             loop {
                 let next = if link.conn.is_some() {
@@ -322,13 +335,17 @@ impl Thread {
                         }
                     }
                     Recv::Idle => {}
-                    Recv::Closed => {
+                    Recv::Closed { clean } => {
                         link.conn = None;
                         self.emit(Event::Closed);
-                        if link.sent > 0 && link.frames == 0 {
-                            // An older server closes on a join that names an engine.
-                            log::info!("live: the room closed right after the join; another version");
-                            return self.finish(Some(&mut link), Some(End::WrongVersion), false);
+                        if clean && link.sent > 0 && link.frames == 0 {
+                            // An older server closes on a join that names an engine; once could be
+                            // anything, so it counts as a refusal like any other.
+                            log::info!("live: the room closed right after the join");
+                            if link.backoff.refused(CLOSED_AFTER_JOIN) {
+                                log::info!("live: the room closed right after the join five times; another version");
+                                return self.finish(Some(&mut link), Some(End::WrongVersion), false);
+                            }
                         }
                         self.again(&mut link);
                     }
@@ -357,9 +374,14 @@ impl Thread {
         Flow::Go
     }
 
-    /// A fresh pass from DriveCraft on the open pipe.
+    /// A fresh pass from DriveCraft on the open pipe. A pipe that fails is dropped at once, which
+    /// releases the hold; the thread then ends.
     fn renew(&self, link: &mut Link) -> Result<(), PassError> {
-        let pass = link.pipe.as_mut().ok_or(PassError::Pipe)?.room_pass(&self.address)?;
+        let asked = link.pipe.as_mut().ok_or(PassError::Pipe)?.room_pass(&self.address);
+        if asked.as_ref().err() == Some(&PassError::Pipe) {
+            link.pipe = None;
+        }
+        let pass = asked?;
         link.pass = pass;
         link.pass_at = super::now();
         Ok(())
@@ -400,6 +422,11 @@ impl Thread {
                         Flow::Stop
                     }
                 }
+            }
+            Err(DialError::SyncOff) => {
+                log::info!("live: desktop sync is off for this file; not live");
+                self.finish(Some(link), Some(End::SyncOff), false);
+                Flow::Stop
             }
             Err(DialError::Network) => {
                 self.again(link);
@@ -635,13 +662,19 @@ impl Conn for WsConn {
     fn recv(&mut self) -> Recv {
         match self.ws.read() {
             Ok(tungstenite::Message::Text(text)) => Recv::Frame(text.as_str().to_owned()),
+            Ok(tungstenite::Message::Close(_)) => {
+                // The reply goes out on the flush.
+                let _ = self.ws.flush();
+                Recv::Closed { clean: true }
+            }
             Ok(_) => {
                 // Pings are answered on the next flush.
                 let _ = self.ws.flush();
                 Recv::Idle
             }
             Err(tungstenite::Error::Io(error)) if matches!(error.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut) => Recv::Idle,
-            Err(_) => Recv::Closed,
+            Err(tungstenite::Error::ConnectionClosed | tungstenite::Error::AlreadyClosed) => Recv::Closed { clean: true },
+            Err(_) => Recv::Closed { clean: false },
         }
     }
 
@@ -660,21 +693,23 @@ fn set_timeouts(stream: &tungstenite::stream::MaybeTlsStream<TcpStream>, read: D
     let _ = tcp.set_read_timeout(Some(read));
 }
 
-/// The TLS settings: the system's roots, with ring as the crypto provider.
+/// The TLS settings: the operating system's verifier (the transfers' trust source too), with ring
+/// as the crypto provider. `None`, said once in the log, when the verifier cannot be set up.
 fn tls_config() -> Option<Arc<rustls::ClientConfig>> {
+    use rustls_platform_verifier::BuilderVerifierExt as _;
     static CONFIG: OnceLock<Option<Arc<rustls::ClientConfig>>> = OnceLock::new();
     CONFIG
         .get_or_init(|| {
-            let mut roots = rustls::RootCertStore::empty();
-            for cert in rustls_native_certs::load_native_certs().certs {
-                let _ = roots.add(cert);
-            }
-            let config = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
+            let built = rustls::ClientConfig::builder_with_provider(Arc::new(rustls::crypto::ring::default_provider()))
                 .with_safe_default_protocol_versions()
-                .ok()?
-                .with_root_certificates(roots)
-                .with_no_client_auth();
-            Some(Arc::new(config))
+                .and_then(|builder| builder.with_platform_verifier());
+            match built {
+                Ok(builder) => Some(Arc::new(builder.with_no_client_auth())),
+                Err(_) => {
+                    log::warn!("live: the system's certificate verifier could not be loaded; secure connections will fail");
+                    None
+                }
+            }
         })
         .clone()
 }
@@ -698,13 +733,24 @@ pub fn dial(pass: &RoomPass) -> Result<Box<dyn Conn>, DialError> {
     let _ = tcp.set_write_timeout(Some(CONNECT_WAIT));
     let _ = tcp.set_nodelay(true);
     let config = tungstenite::protocol::WebSocketConfig::default().max_message_size(Some(MAX_FRAME_BYTES)).max_frame_size(Some(MAX_FRAME_BYTES));
-    let connector = tls_config().map(tungstenite::Connector::Rustls);
+    let connector = match (uri.scheme_str(), tls_config()) {
+        (Some("wss"), Some(config)) => Some(tungstenite::Connector::Rustls(config)),
+        (Some("wss"), None) => return Err(DialError::Network),
+        _ => Some(tungstenite::Connector::Plain),
+    };
     match tungstenite::client_tls_with_config(request, tcp, Some(config), connector) {
         Ok((ws, _)) => {
             set_timeouts(ws.get_ref(), READ_WAIT);
             Ok(Box::new(WsConn { ws }))
         }
-        Err(tungstenite::HandshakeError::Failure(tungstenite::Error::Http(response))) => Err(DialError::Refused(response.status().as_u16())),
+        Err(tungstenite::HandshakeError::Failure(tungstenite::Error::Http(response))) => {
+            let status = response.status().as_u16();
+            if status == 403 && response.body().as_deref().is_some_and(super::transfer::is_sync_off) {
+                Err(DialError::SyncOff)
+            } else {
+                Err(DialError::Refused(status))
+            }
+        }
         Err(_) => Err(DialError::Network),
     }
 }

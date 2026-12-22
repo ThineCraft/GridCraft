@@ -26,7 +26,7 @@ thinecraft-bundle = [
     "dep:gridcraft-live-seat",
     "dep:tungstenite",
     "dep:rustls",
-    "dep:rustls-native-certs",
+    "dep:rustls-platform-verifier",
     "dep:ureq",
     "dep:interprocess",
 ]
@@ -62,13 +62,14 @@ craft-platform = { git = "https://github.com/storytold/craft-libs", rev = "842ae
 craft-host = { workspace = true, optional = true }
 # The bundle build's live co-authoring (src/live).
 gridcraft-live-seat = { workspace = true, optional = true }
-# The room's WebSocket, with Authorization: Bearer on the upgrade; TLS through rustls with the
-# system's roots. The client config names its crypto provider (ring), as both are in the tree.
-tungstenite = { version = "0.30", optional = true, features = ["rustls-tls-native-roots"] }
+# The room's WebSocket, with Authorization: Bearer on the upgrade. Its TLS and the transfers' share
+# one trust source, the operating system's verifier (rustls-platform-verifier), and name their
+# crypto provider (ring), as both providers are in the tree.
+tungstenite = { version = "0.30", optional = true, features = ["__rustls-tls"] }
 rustls = { version = "0.23", optional = true, default-features = false, features = ["ring", "std", "tls12"] }
-rustls-native-certs = { version = "0.8", optional = true }
-# live-base and live-checkpoint; already in the lockfile through craft-update.
-ureq = { version = "3.5", optional = true }
+rustls-platform-verifier = { version = "0.7", optional = true }
+# live-base and live-checkpoint; already in the lockfile through craft-update. No bundled roots.
+ureq = { version = "3.5", optional = true, default-features = false, features = ["rustls-no-provider", "platform-verifier"] }
 rfd = { workspace = true }
 arboard = { workspace = true, features = ["image-data"] }
 gridcraft-mcp = { workspace = true }
